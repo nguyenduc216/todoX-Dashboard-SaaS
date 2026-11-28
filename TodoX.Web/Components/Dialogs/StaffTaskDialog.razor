@@ -2,6 +2,7 @@
 @using TodoX.Web.Services.Studio
 @inject StaffTaskRepository Tasks
 @inject ILogger<StaffTaskDialog> Logger
+@inject IDialogService DialogService
 
 <MudDialog>
     <TitleContent>
@@ -78,7 +79,7 @@
             @if (ProductsEnabled)
             {
                 <MudItem xs="12">
-                    @* Sản phẩm: the library videos this task produced. *@
+                    @* Sản phẩm: the library videos or Google Drive links this task produced. *@
                     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="gap-2">
                         <MudText Typo="Typo.subtitle2">Sản phẩm (@_model.Products.Count)</MudText>
                         <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.VideoLibrary"
@@ -88,7 +89,7 @@
                     </MudStack>
                     @if (_model.Products.Count == 0)
                     {
-                        <MudText Typo="Typo.caption" Class="todox-page-subtitle">Chưa có sản phẩm. Chọn video công việc này làm ra từ thư viện.</MudText>
+                        <MudText Typo="Typo.caption" Class="todox-page-subtitle">Chưa có sản phẩm. Chọn video từ thư viện hoặc dán link Google Drive.</MudText>
                     }
                     else
                     {
@@ -96,14 +97,31 @@
                             @foreach (var product in _model.Products)
                             {
                                 <MudPaper Outlined="true" Class="pa-2 d-flex align-center gap-2">
-                                    <MudIcon Icon="@Icons.Material.Filled.Movie" Size="Size.Small" />
-                                    <a href="@product.VideoUrl" target="_blank" rel="noopener" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@product.DisplayTitle</a>
+                                    <MudIcon Icon="@(product.Drive is null ? Icons.Material.Filled.Movie : product.Drive.IsFolder ? Icons.Material.Filled.FolderShared : Icons.Material.Filled.AddToDrive)" Size="Size.Small" />
+                                    <a href="@product.VideoUrl" target="_blank" rel="noopener" @onclick="@(() => PlayAsync(product))" @onclick:preventDefault="true"
+                                       title="Bấm để xem" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@product.DisplayTitle</a>
                                     <MudText Typo="Typo.caption" Class="todox-page-subtitle" Style="white-space:nowrap">@product.Source</MudText>
                                     <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Bỏ sản phẩm" OnClick="@(() => Remove(product))" />
                                 </MudPaper>
                             }
                         </MudStack>
                     }
+                    @* Google Drive: many finished videos live there instead of the library. *@
+                    <MudGrid Spacing="2" Class="mt-1">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_driveUrl" Label="Link Google Drive (video hoặc thư mục)" Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" autocomplete="off" Clearable="true" Placeholder="https://drive.google.com/file/d/..."
+                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AddToDrive" data-testid="staff-task-drive-url" />
+                        </MudItem>
+                        <MudItem xs="8" sm="4">
+                            <MudTextField T="string" @bind-Value="_driveTitle" Label="Tên hiển thị (không bắt buộc)" Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" autocomplete="off" MaxLength="@StaffTaskRules.MaxProductTitleLength" />
+                        </MudItem>
+                        <MudItem xs="4" sm="2" Class="d-flex align-center">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" FullWidth="true" OnClick="AddDrive"
+                                       Disabled="@string.IsNullOrWhiteSpace(_driveUrl)" data-testid="staff-task-drive-add">Thêm link</MudButton>
+                        </MudItem>
+                    </MudGrid>
                     @if (_libraryOpen)
                     {
                         <MudPaper Outlined="true" Class="pa-3 mt-2">
@@ -234,6 +252,38 @@
         }
         _model.Products.Add(file with { UploadedAt = null });
     }
+
+    private string? _driveUrl;
+    private string? _driveTitle;
+
+    private void AddDrive()
+    {
+        _error = null;
+        if (GoogleDriveLink.TryParse(_driveUrl) is not { } link)
+        {
+            _error = "Link Google Drive không hợp lệ. Dán link chia sẻ của video (drive.google.com/file/d/...) hoặc của thư mục.";
+            return;
+        }
+        if (_model.Products.Any(p => string.Equals(p.VideoUrl, link.Url, StringComparison.OrdinalIgnoreCase)))
+        {
+            _error = "Link này đã có trong sản phẩm.";
+            return;
+        }
+        if (_model.Products.Count >= StaffTaskRepository.MaxProducts)
+        {
+            _error = $"Mỗi công việc tối đa {StaffTaskRepository.MaxProducts} sản phẩm.";
+            return;
+        }
+        var title = string.IsNullOrWhiteSpace(_driveTitle) ? null : _driveTitle.Trim();
+        _model.Products.Add(new StaffTaskProduct(link.Url, title, GoogleDriveLink.SourceName, null));
+        _driveUrl = null;
+        _driveTitle = null;
+    }
+
+    private Task PlayAsync(StaffTaskProduct product)
+        => DialogService.ShowAsync<StaffTaskProductDialog>(product.DisplayTitle,
+            new DialogParameters<StaffTaskProductDialog> { { x => x.Product, product } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
 
     private void Remove(StaffTaskProduct product)
         => _model.Products.RemoveAll(p => string.Equals(p.VideoUrl, product.VideoUrl, StringComparison.OrdinalIgnoreCase));

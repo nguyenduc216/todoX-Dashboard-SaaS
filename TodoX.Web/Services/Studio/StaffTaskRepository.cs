@@ -248,12 +248,14 @@ public sealed class StaffTaskRepository
     private static async Task SaveProductsAsync(System.Data.IDbConnection conn, Guid taskId, IEnumerable<StaffTaskProduct> products, Guid? by)
     {
         var list = products
-            .Where(p => StaffTaskRules.IsLibraryUrl(p.VideoUrl))
+            .Where(p => StaffTaskRules.IsProductUrl(p.VideoUrl))
             .DistinctBy(p => p.VideoUrl, StringComparer.OrdinalIgnoreCase)
             .Take(MaxProducts)
             .Select((p, i) => new
             {
-                id = Guid.NewGuid(), taskId, url = p.VideoUrl, title = p.Title, source = p.Source,
+                id = Guid.NewGuid(), taskId, url = p.VideoUrl,
+                title = string.IsNullOrWhiteSpace(p.Title) ? null : p.Title.Trim()[..Math.Min(p.Title.Trim().Length, StaffTaskRules.MaxProductTitleLength)],
+                source = p.Drive is not null ? GoogleDriveLink.SourceName : p.Source,
                 poster = StaffTaskRules.IsLibraryUrl(p.PosterUrl) ? p.PosterUrl : null, sort = i, by
             })
             .ToList();

@@ -48,8 +48,13 @@ public sealed record StaffTaskProduct(string VideoUrl, string? Title, string? So
 {
     public DateTime? UploadedAt { get; init; }
 
-    /// <summary>Title of the customer video or sample that uses the file, else the file name.</summary>
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Path.GetFileName(VideoUrl) : Title!;
+    /// <summary>Set when the product is a Google Drive file or folder instead of a library video.</summary>
+    public GoogleDriveLink? Drive => GoogleDriveLink.FromStored(VideoUrl);
+
+    /// <summary>Title of the customer video or sample that uses the file, else the file name (Drive: what was typed, else a label).</summary>
+    public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title!
+        : Drive is { } drive ? (drive.IsFolder ? "Thư mục Google Drive" : "Video Google Drive")
+        : Path.GetFileName(VideoUrl);
 }
 
 public static class StaffTaskStatuses
@@ -135,6 +140,11 @@ public static class StaffTaskRules
     /// <summary>Products are files in this server's media folder only (the library), never outside links.</summary>
     public static bool IsLibraryUrl(string? url)
         => !string.IsNullOrWhiteSpace(url) && url.StartsWith("/media/", StringComparison.Ordinal) && !url.Contains("..");
+
+    /// <summary>A product is a library video or a Google Drive file/folder link in its stored (canonical) form.</summary>
+    public static bool IsProductUrl(string? url) => IsLibraryUrl(url) || GoogleDriveLink.FromStored(url) is not null;
+
+    public const int MaxProductTitleLength = 200;
 
     /// <summary>Open task whose due time (thời gian dự kiến hoàn thành) has passed.</summary>
     public static bool IsLate(StaffTask task, DateTime now)

@@ -163,13 +163,14 @@
                             @foreach (var product in context.Products.Take(2))
                             {
                                 <a href="@product.VideoUrl" target="_blank" rel="noopener" title="@product.DisplayTitle"
+                                   @onclick="@(() => PlayProduct(product))" @onclick:preventDefault="true"
                                    style="display:flex;align-items:center;gap:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">
-                                    <MudIcon Icon="@Icons.Material.Filled.PlayCircle" Size="Size.Small" />@product.DisplayTitle
+                                    <MudIcon Icon="@(product.Drive is null ? Icons.Material.Filled.PlayCircle : product.Drive.IsFolder ? Icons.Material.Filled.FolderShared : Icons.Material.Filled.AddToDrive)" Size="Size.Small" />@product.DisplayTitle
                                 </a>
                             }
                             @if (context.Products.Count > 2)
                             {
-                                <MudText Typo="Typo.caption" Class="todox-page-subtitle">+@(context.Products.Count - 2) video khác</MudText>
+                                <MudText Typo="Typo.caption" Class="todox-page-subtitle" Style="cursor:pointer" @onclick="@(() => OpenEdit(context))">+@(context.Products.Count - 2) sản phẩm khác</MudText>
                             }
                         }
                     </MudTd>
@@ -415,6 +416,12 @@
             _busy = false;
         }
     }
+
+    /// <summary>Plays a product in place: library video in the page's player, Google Drive in Drive's own player.</summary>
+    private Task PlayProduct(StaffTaskProduct product)
+        => DialogService.ShowAsync<StaffTaskProductDialog>(product.DisplayTitle,
+            new DialogParameters<StaffTaskProductDialog> { { x => x.Product, product } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
 
     private async Task OpenHistory(StaffTask task)
     {

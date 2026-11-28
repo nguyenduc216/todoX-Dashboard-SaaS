@@ -105,7 +105,7 @@ public sealed class StaffTaskTests
         Assert.Contains("_media.ListLibrary(video: true, take: 400, \"staff_tasks.create\", \"staff_tasks.update\")", repo);
         Assert.Contains("FROM studio.customer_videos v", repo);
         Assert.Contains("FROM landing.video_samples s", repo);
-        Assert.Contains(".Where(p => StaffTaskRules.IsLibraryUrl(p.VideoUrl))", repo);
+        Assert.Contains(".Where(p => StaffTaskRules.IsProductUrl(p.VideoUrl))", repo);
 
         var dialog = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskDialog.razor");
         Assert.Contains("Chọn video từ thư viện", dialog);
@@ -219,6 +219,62 @@ public sealed class StaffTaskTests
         var dialog = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskDialog.razor");
         Assert.Contains("_startTime = _model.StartAt?.TimeOfDay ?? DefaultStartTime;", dialog);
         Assert.Contains("_dueTime = _model.DueAt?.TimeOfDay ?? DefaultDueTime;", dialog);
+    }
+
+    [Theory]
+    [InlineData("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp_q-r/view?usp=sharing", "1AbCdEfGhIjKlMnOp_q-r", false)]
+    [InlineData("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp_q-r/view", "1AbCdEfGhIjKlMnOp_q-r", false)]
+    [InlineData("https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp_q-r", "1AbCdEfGhIjKlMnOp_q-r", false)]
+    [InlineData("https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp_q-r", "1AbCdEfGhIjKlMnOp_q-r", false)]
+    [InlineData("https://docs.google.com/file/d/1AbCdEfGhIjKlMnOp_q-r/edit", "1AbCdEfGhIjKlMnOp_q-r", false)]
+    [InlineData("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp_q-r?usp=sharing", "1AbCdEfGhIjKlMnOp_q-r", true)]
+    [InlineData("https://drive.google.com/drive/u/0/folders/1AbCdEfGhIjKlMnOp_q-r", "1AbCdEfGhIjKlMnOp_q-r", true)]
+    public void Google_drive_links_are_reduced_to_their_id(string input, string id, bool folder)
+    {
+        var link = GoogleDriveLink.TryParse(input);
+        Assert.NotNull(link);
+        Assert.Equal(id, link!.Id);
+        Assert.Equal(folder, link.IsFolder);
+        Assert.True(StaffTaskRules.IsProductUrl(link.Url));
+        Assert.Equal(link, GoogleDriveLink.FromStored(link.Url));
+        if (folder) Assert.Null(link.PreviewUrl);
+        else Assert.Equal($"https://drive.google.com/file/d/{id}/preview", link.PreviewUrl);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/file/d/1AbCdEfGhIjKlMnOp_q-r/view")]
+    [InlineData("https://drive.google.com.evil.example/file/d/1AbCdEfGhIjKlMnOp_q-r/view")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://drive.google.com/file/d/short/view")]
+    [InlineData("not a link")]
+    [InlineData("")]
+    public void Other_links_are_not_drive_products(string input)
+    {
+        Assert.Null(GoogleDriveLink.TryParse(input));
+        Assert.False(StaffTaskRules.IsProductUrl(input));
+    }
+
+    [Fact]
+    public void Drive_products_play_in_drives_own_player_and_are_saved_canonical()
+    {
+        // A pasted link with extras is not stored as typed; only its canonical form passes.
+        Assert.False(StaffTaskRules.IsProductUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp_q-r/view?usp=sharing"));
+        var product = new StaffTaskProduct("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp_q-r/view", null, GoogleDriveLink.SourceName, null);
+        Assert.Equal("Video Google Drive", product.DisplayTitle);
+        Assert.Equal("Thư mục Google Drive", new StaffTaskProduct("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp_q-r", null, null, null).DisplayTitle);
+
+        Assert.Contains(".Where(p => StaffTaskRules.IsProductUrl(p.VideoUrl))", Read("TodoX.Web", "Services", "Studio", "StaffTaskRepository.cs"));
+        var player = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskProductDialog.razor");
+        Assert.Contains("drive.PreviewUrl ?? drive.FolderEmbedUrl", player);
+        Assert.Contains("referrerpolicy=\"no-referrer\"", player);
+        var dialog = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskDialog.razor");
+        Assert.Contains("GoogleDriveLink.TryParse(_driveUrl)", dialog);
+        Assert.Contains("Link Google Drive (video hoặc thư mục)", dialog);
+        Assert.Contains("PlayProduct(product)", Read("TodoX.Web", "Components", "Pages", "StaffTasks.razor"));
+
+        var sql = Read("database", "manual", "studio", "20261128_staff_task_products_drive.sql");
+        Assert.Contains(@"^https://drive\.google\.com/file/d/[A-Za-z0-9_-]{10,}/view$", sql);
+        Assert.True(File.Exists(Path.Combine(Root, "database", "manual", "studio", "20261128_staff_task_products_drive.test.sql")));
     }
 
     [Fact]

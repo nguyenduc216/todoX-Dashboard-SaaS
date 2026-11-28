@@ -1,0 +1,36 @@
+@using TodoX.Web.Services.Studio
+
+@* Plays a task's product in place: a library video in the page's player, a Google Drive file in Drive's own player. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Style="overflow-wrap:anywhere">@Product.DisplayTitle</MudText>
+        <MudText Typo="Typo.caption" Class="todox-page-subtitle">@Product.Source</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (Product.Drive is { } drive)
+        {
+            <div style="position:relative;width:100%;height:min(70vh,640px);background:#000;border-radius:6px;overflow:hidden">
+                <iframe src="@(drive.PreviewUrl ?? drive.FolderEmbedUrl)" title="@Product.DisplayTitle" allow="autoplay; fullscreen" allowfullscreen
+                        referrerpolicy="no-referrer" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff"></iframe>
+            </div>
+            <MudText Typo="Typo.caption" Class="todox-page-subtitle d-block mt-2">
+                Không xem được? File trên Google Drive cần chia sẻ "Bất kỳ ai có đường liên kết", hoặc tài khoản Google đang đăng nhập phải có quyền xem.
+            </MudText>
+        }
+        else
+        {
+            <video src="@Product.VideoUrl" controls autoplay playsinline style="display:block;width:100%;max-height:70vh;background:#000;border-radius:6px"></video>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Href="@Product.VideoUrl" Target="_blank" rel="noopener" StartIcon="@Icons.Material.Filled.OpenInNew">
+            @(Product.Drive is not null ? "Mở trên Google Drive" : "Mở tab mới")
+        </MudButton>
+        <MudButton OnClick="@(() => MudDialog.Close())">Đóng</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter, EditorRequired] public StaffTaskProduct Product { get; set; } = default!;
+}
