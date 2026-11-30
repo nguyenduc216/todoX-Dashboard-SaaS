@@ -107,21 +107,20 @@
                         </MudStack>
                     }
                     @* Google Drive: many finished videos live there instead of the library. *@
-                    <MudGrid Spacing="2" Class="mt-1">
-                        <MudItem xs="12" sm="6">
-                            <MudTextField T="string" @bind-Value="_driveUrl" Label="Link Google Drive (video hoặc thư mục)" Variant="Variant.Outlined"
-                                          Margin="Margin.Dense" autocomplete="off" Clearable="true" Placeholder="https://drive.google.com/file/d/..."
-                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AddToDrive" data-testid="staff-task-drive-url" />
-                        </MudItem>
-                        <MudItem xs="8" sm="4">
-                            <MudTextField T="string" @bind-Value="_driveTitle" Label="Tên hiển thị (không bắt buộc)" Variant="Variant.Outlined"
-                                          Margin="Margin.Dense" autocomplete="off" MaxLength="@StaffTaskRules.MaxProductTitleLength" />
-                        </MudItem>
-                        <MudItem xs="4" sm="2" Class="d-flex align-center">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" FullWidth="true" OnClick="AddDrive"
+                    <MudStack Spacing="1" Class="mt-2">
+                        <MudTextField T="string" @bind-Value="_driveUrl" Label="Link Google Drive (dán được nhiều link, mỗi dòng một link)" Variant="Variant.Outlined"
+                                      Margin="Margin.Dense" autocomplete="off" Lines="3" AutoGrow="true" MaxLines="10" Immediate="true"
+                                      Placeholder="@DrivePlaceholder" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AddToDrive"
+                                      HelperText="Có thể ghi tên ngay trên dòng, ví dụ: Video khai trương - https://drive.google.com/file/d/..." data-testid="staff-task-drive-url" />
+                        <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="gap-2">
+                            @if (!string.IsNullOrWhiteSpace(_driveUrl))
+                            {
+                                <MudText Typo="Typo.caption" Class="todox-page-subtitle">@DrivePreviewText</MudText>
+                            }
+                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="AddDrive" StartIcon="@Icons.Material.Filled.Add"
                                        Disabled="@string.IsNullOrWhiteSpace(_driveUrl)" data-testid="staff-task-drive-add">Thêm link</MudButton>
-                        </MudItem>
-                    </MudGrid>
+                        </MudStack>
+                    </MudStack>
                     @if (_libraryOpen)
                     {
                         <MudPaper Outlined="true" Class="pa-3 mt-2">
@@ -140,6 +139,17 @@
                                     </MudSelect>
                                 </MudItem>
                             </MudGrid>
+                            @if (LibraryShown.Any())
+                            {
+                                @* Many videos of one job at once: pick every video the search/source filter shows. *@
+                                <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="gap-2 mt-2">
+                                    <MudText Typo="Typo.caption" Class="todox-page-subtitle">Bấm từng video để chọn nhiều, hoặc:</MudText>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="PickAllShown" data-testid="staff-task-library-pick-all">
+                                        Chọn tất cả đang hiện (@LibraryShown.Count())
+                                    </MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="UnpickAllShown">Bỏ chọn tất cả</MudButton>
+                                </MudStack>
+                            }
                             @if (!LibraryShown.Any())
                             {
                                 <MudText Typo="Typo.caption" Class="mt-2 d-block">Không có video nào khớp.</MudText>
@@ -242,6 +252,24 @@
         finally { _loadingLibrary = false; }
     }
 
+    private void PickAllShown()
+    {
+        _error = null;
+        var skipped = 0;
+        foreach (var file in LibraryShown.ToList())
+        {
+            if (IsPicked(file)) continue;
+            if (_model.Products.Count >= StaffTaskRepository.MaxProducts) { skipped++; continue; }
+            _model.Products.Add(file with { UploadedAt = null });
+        }
+        if (skipped > 0) _error = $"Mỗi công việc tối đa {StaffTaskRepository.MaxProducts} sản phẩm; {skipped} video chưa được chọn.";
+    }
+
+    private void UnpickAllShown()
+    {
+        foreach (var file in LibraryShown.ToList()) Remove(file);
+    }
+
     private void Toggle(StaffTaskProduct file)
     {
         if (IsPicked(file)) { Remove(file); return; }
@@ -254,30 +282,42 @@
     }
 
     private string? _driveUrl;
-    private string? _driveTitle;
+    private const string DrivePlaceholder = "https://drive.google.com/file/d/...\nhttps://drive.google.com/file/d/...";
 
+    private string DrivePreviewText
+    {
+        get
+        {
+            var (links, invalid) = GoogleDriveLink.ParseMany(_driveUrl);
+            return invalid > 0 ? $"{links.Count} link Drive hợp lệ, {invalid} dòng không phải link Drive" : $"{links.Count} link Drive";
+        }
+    }
+
+    /// <summary>Adds every Drive link pasted in the box at once (one per line); a line's other text becomes that link's name.</summary>
     private void AddDrive()
     {
         _error = null;
-        if (GoogleDriveLink.TryParse(_driveUrl) is not { } link)
+        var (links, invalid) = GoogleDriveLink.ParseMany(_driveUrl);
+        if (links.Count == 0)
         {
-            _error = "Link Google Drive không hợp lệ. Dán link chia sẻ của video (drive.google.com/file/d/...) hoặc của thư mục.";
+            _error = "Không thấy link Google Drive hợp lệ. Dán link chia sẻ của video (drive.google.com/file/d/...) hoặc của thư mục, mỗi dòng một link.";
             return;
         }
-        if (_model.Products.Any(p => string.Equals(p.VideoUrl, link.Url, StringComparison.OrdinalIgnoreCase)))
+        int added = 0, duplicate = 0, overLimit = 0;
+        foreach (var item in links)
         {
-            _error = "Link này đã có trong sản phẩm.";
-            return;
+            if (_model.Products.Any(p => string.Equals(p.VideoUrl, item.Link.Url, StringComparison.OrdinalIgnoreCase))) { duplicate++; continue; }
+            if (_model.Products.Count >= StaffTaskRepository.MaxProducts) { overLimit++; continue; }
+            var title = item.Title is { Length: > StaffTaskRules.MaxProductTitleLength } long_ ? long_[..StaffTaskRules.MaxProductTitleLength] : item.Title;
+            _model.Products.Add(new StaffTaskProduct(item.Link.Url, title, GoogleDriveLink.SourceName, null));
+            added++;
         }
-        if (_model.Products.Count >= StaffTaskRepository.MaxProducts)
-        {
-            _error = $"Mỗi công việc tối đa {StaffTaskRepository.MaxProducts} sản phẩm.";
-            return;
-        }
-        var title = string.IsNullOrWhiteSpace(_driveTitle) ? null : _driveTitle.Trim();
-        _model.Products.Add(new StaffTaskProduct(link.Url, title, GoogleDriveLink.SourceName, null));
         _driveUrl = null;
-        _driveTitle = null;
+        var notes = new List<string>();
+        if (duplicate > 0) notes.Add($"{duplicate} link đã có sẵn");
+        if (invalid > 0) notes.Add($"{invalid} dòng không phải link Google Drive");
+        if (overLimit > 0) notes.Add($"{overLimit} link vượt quá tối đa {StaffTaskRepository.MaxProducts} sản phẩm");
+        if (notes.Count > 0) _error = $"Đã thêm {added} link. Bỏ qua: {string.Join(", ", notes)}.";
     }
 
     private Task PlayAsync(StaffTaskProduct product)

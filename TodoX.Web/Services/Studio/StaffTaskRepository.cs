@@ -31,7 +31,7 @@ public sealed class StaffTaskRepository
     public const string ProductsScript = "database/manual/studio/20261119_staff_task_products.sql";
     /// <summary>Người giao việc, hạn hoàn thành, lịch sử phản hồi.</summary>
     public const string CommentsScript = "database/manual/studio/20261125_staff_task_assigner_due_comments.sql";
-    public const int MaxProducts = 20;
+    public const int MaxProducts = 50;
     private bool? _productsReady;
 
     public async Task<bool> IsReadyAsync()

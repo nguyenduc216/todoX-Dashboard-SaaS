@@ -255,6 +255,33 @@ public sealed class StaffTaskTests
     }
 
     [Fact]
+    public void Many_drive_links_can_be_pasted_at_once_with_names_on_their_lines()
+    {
+        const string a = "https://drive.google.com/file/d/1AAAAAAAAAAAAAAAAAAA/view?usp=sharing";
+        const string b = "https://drive.google.com/file/d/1BBBBBBBBBBBBBBBBBBB/view";
+        const string folder = "https://drive.google.com/drive/folders/1CCCCCCCCCCCCCCCCCCC";
+        var (links, invalid) = GoogleDriveLink.ParseMany(string.Join("\n",
+            $"Video khai trương - {a}\r", b, "", $"{folder} | Thư mục cảnh quay", "https://evil.example/x.mp4", "ghi chú không có link", a));
+        Assert.Equal(3, links.Count);
+        Assert.Equal(2, invalid);
+        Assert.Equal("1AAAAAAAAAAAAAAAAAAA", links[0].Link.Id);
+        Assert.Equal("Video khai trương", links[0].Title);
+        Assert.Null(links[1].Title);
+        Assert.True(links[2].Link.IsFolder);
+        Assert.Equal("Thư mục cảnh quay", links[2].Title);
+
+        var (two, _) = GoogleDriveLink.ParseMany($"{a} {b}");
+        Assert.Equal(2, two.Count);
+        Assert.All(two, x => Assert.Null(x.Title));
+        Assert.Empty(GoogleDriveLink.ParseMany("  ").Links);
+
+        Assert.Equal(50, StaffTaskRepository.MaxProducts);
+        var dialog = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskDialog.razor");
+        Assert.Contains("GoogleDriveLink.ParseMany(_driveUrl)", dialog);
+        Assert.Contains("Chọn tất cả đang hiện", dialog);
+    }
+
+    [Fact]
     public void Drive_products_play_in_drives_own_player_and_are_saved_canonical()
     {
         // A pasted link with extras is not stored as typed; only its canonical form passes.
@@ -268,8 +295,7 @@ public sealed class StaffTaskTests
         Assert.Contains("drive.PreviewUrl ?? drive.FolderEmbedUrl", player);
         Assert.Contains("referrerpolicy=\"no-referrer\"", player);
         var dialog = Read("TodoX.Web", "Components", "Dialogs", "StaffTaskDialog.razor");
-        Assert.Contains("GoogleDriveLink.TryParse(_driveUrl)", dialog);
-        Assert.Contains("Link Google Drive (video hoặc thư mục)", dialog);
+        Assert.Contains("Link Google Drive (dán được nhiều link, mỗi dòng một link)", dialog);
         Assert.Contains("PlayProduct(product)", Read("TodoX.Web", "Components", "Pages", "StaffTasks.razor"));
 
         var sql = Read("database", "manual", "studio", "20261128_staff_task_products_drive.sql");
