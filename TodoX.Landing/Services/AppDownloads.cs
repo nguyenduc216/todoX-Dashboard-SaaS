@@ -17,7 +17,7 @@ public static class AppDownloads
     public const string DefaultRoot = "C:/TodoXDeploy/downloads";
 
     /// <summary>Apps the landing site offers. Lower case, also the URL segment: /downloads/{app}/latest.</summary>
-    public static readonly IReadOnlySet<string> Apps = new HashSet<string>(StringComparer.Ordinal) { "reupvideo" };
+    public static readonly IReadOnlySet<string> Apps = new HashSet<string>(StringComparer.Ordinal) { "reupvideo", "downloader" };
 
     public static AppRelease? Latest(string root, string app)
     {

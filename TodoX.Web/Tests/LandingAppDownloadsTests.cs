@@ -13,9 +13,11 @@ public sealed class LandingAppDownloadsTests : IDisposable
         try { Directory.Delete(_root, true); } catch (IOException) { }
     }
 
-    private void Release(string manifestJson, params string[] files)
+    private void Release(string manifestJson, params string[] files) => ReleaseFor("reupvideo", manifestJson, files);
+
+    private void ReleaseFor(string app, string manifestJson, params string[] files)
     {
-        var folder = Path.Combine(_root, "reupvideo");
+        var folder = Path.Combine(_root, app);
         Directory.CreateDirectory(folder);
         foreach (var f in files)
         {
@@ -37,6 +39,22 @@ public sealed class LandingAppDownloadsTests : IDisposable
         Assert.Equal("todoX-ReupVideo-1.0.0.exe", release.FileName);
         Assert.Equal(3, release.Size);
         Assert.Equal("ABC123", release.Sha256); // the desktop app checks it before updating itself
+    }
+
+    [Fact]
+    public void DownloaderInstallerIsServedFromItsOwnFolder()
+    {
+        // todoX Downloader (Electron app) updates itself from /api/landing/apps/downloader, like ReupVideo.
+        ReleaseFor("downloader", """{"app":"downloader","version":"0.4.0","files":[{"name":"todoX-Downloader-Setup-0.4.0.exe","kind":"app","sha256":"BB9C"}]}""", "todoX-Downloader-Setup-0.4.0.exe");
+
+        var release = AppDownloads.Latest(_root, "downloader");
+
+        Assert.NotNull(release);
+        Assert.Equal("downloader", release!.App);
+        Assert.Equal("0.4.0", release.Version);
+        Assert.Equal("todoX-Downloader-Setup-0.4.0.exe", release.FileName);
+        Assert.Equal("BB9C", release.Sha256);
+        Assert.Null(AppDownloads.Latest(_root, "reupvideo")); // apps never read each other's folder
     }
 
     [Fact]
