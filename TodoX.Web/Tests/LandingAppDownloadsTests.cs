@@ -58,6 +58,34 @@ public sealed class LandingAppDownloadsTests : IDisposable
     }
 
     [Fact]
+    public void RulesAreServedOnlyWhenValidJsonObject()
+    {
+        // todoX Downloader polls /api/landing/apps/downloader/rules for new ways to find videos.
+        Assert.Null(AppDownloads.Rules(_root, "downloader")); // no folder yet
+
+        var folder = Path.Combine(_root, "downloader");
+        Directory.CreateDirectory(folder);
+        Assert.Null(AppDownloads.Rules(_root, "downloader")); // no rules.json
+
+        const string valid = """{"schema":1,"version":2}""";
+        File.WriteAllText(Path.Combine(folder, "rules.json"), valid);
+        Assert.Equal(valid, AppDownloads.Rules(_root, "downloader"));
+
+        File.WriteAllText(Path.Combine(folder, "rules.json"), "{ broken");
+        Assert.Null(AppDownloads.Rules(_root, "downloader"));
+
+        File.WriteAllText(Path.Combine(folder, "rules.json"), "[1,2]");
+        Assert.Null(AppDownloads.Rules(_root, "downloader")); // must be an object
+
+        File.WriteAllText(Path.Combine(folder, "rules.json"), "{\"x\":\"" + new string('a', (int)AppDownloads.MaxRulesBytes) + "\"}");
+        Assert.Null(AppDownloads.Rules(_root, "downloader")); // too big
+
+        File.WriteAllText(Path.Combine(folder, "rules.json"), valid);
+        Assert.Null(AppDownloads.Rules(_root, "editvideo")); // only known apps
+        Assert.Null(AppDownloads.Rules(_root, "../downloader"));
+    }
+
+    [Fact]
     public void NoFolderOrUnknownAppMeansNoDownload()
     {
         Assert.Null(AppDownloads.Latest(_root, "reupvideo"));

@@ -337,6 +337,14 @@ app.MapGet("/api/landing/apps/{app}", (string app) =>
             release.Sha256
         })
         : Results.NotFound());
+// Rules the desktop app downloads to find videos (todoX Downloader); 404 until the release script uploads one.
+app.MapGet("/api/landing/apps/{app}/rules", (string app, HttpContext http) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    return AppDownloads.Rules(appDownloadsRoot, app) is { } rules
+        ? Results.Text(rules, "application/json; charset=utf-8")
+        : Results.NotFound();
+});
 app.MapGet("/downloads/{app}/latest", (string app, HttpContext http) =>
 {
     http.Response.Headers.CacheControl = "no-store";

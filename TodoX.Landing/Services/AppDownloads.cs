@@ -69,6 +69,40 @@ public static class AppDownloads
         return null;
     }
 
+    /// <summary>Largest rules.json served (the desktop app refuses bigger files too).</summary>
+    public const long MaxRulesBytes = 1 << 20;
+
+    /// <summary>
+    /// Optional rules.json next to an app's builds (todoX Downloader: link patterns, JSON field names, analytics sites).
+    /// The app polls it to learn new ways to find videos without reinstalling. Only a JSON object under
+    /// <see cref="MaxRulesBytes"/> is served; anything else means "no rules on the server" and the app keeps its own.
+    /// </summary>
+    public static string? Rules(string root, string app)
+    {
+        if (!Apps.Contains(app))
+        {
+            return null;
+        }
+
+        try
+        {
+            var path = Path.Combine(Path.GetFullPath(Path.Combine(root, app)), "rules.json");
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > MaxRulesBytes)
+            {
+                return null;
+            }
+
+            var text = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.ValueKind == JsonValueKind.Object ? text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>A plain "name.exe" — no folders, no "..", nothing hidden.</summary>
     public static bool IsSafeFileName(string? name) =>
         !string.IsNullOrWhiteSpace(name)
