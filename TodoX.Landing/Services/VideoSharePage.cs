@@ -38,6 +38,9 @@ public static class VideoSharePage
         public IReadOnlyList<RelatedVideo> Related { get; init; } = [];
         // A hidden sample opened from its private link: kept out of search engines.
         public bool NoIndex { get; init; }
+        // Open the video full screen and try to play it with sound; if the browser blocks sound,
+        // it plays muted with a "Bấm để bật tiếng" button in the middle.
+        public bool AutoFullscreen { get; init; }
     }
 
     public static Model FromIndustry(IndustrySolutionVideo video, IndustrySolution industry) => new()
@@ -77,6 +80,7 @@ public static class VideoSharePage
         AspectRatio = sample.AspectRatio,
         CreatedAt = sample.CreatedAt,
         NoIndex = !sample.IsVisible,
+        AutoFullscreen = sample.AutoFullscreen,
         Eyebrow = string.IsNullOrWhiteSpace(sample.GroupName)
             ? "KHO MẪU VIDEO"
             : $"MẪU VIDEO · {sample.GroupName.ToUpperInvariant()}",
@@ -93,6 +97,12 @@ public static class VideoSharePage
             .Select(v => new RelatedVideo(v.Title, v.SharePath, v.PosterUrl))
             .ToList()
     };
+
+    // Shown only while the auto full screen view is open (video-share.js toggles them).
+    private const string AutoFullscreenControls = """
+                        <button type="button" class="vp-unmute" data-vp-unmute hidden><i class="fa-solid fa-volume-high"></i> <span>Bấm để bật tiếng</span></button>
+                        <button type="button" class="vp-close" data-vp-close hidden aria-label="Thoát toàn màn hình"><i class="fa-solid fa-xmark"></i></button>
+        """;
 
     // Same name the /tai-xuong endpoint gives the file (todox-{slug}.mp4), used by the iPhone "Lưu video" sheet.
     internal static string DownloadFileName(Model m)
@@ -166,7 +176,7 @@ public static class VideoSharePage
               <link rel="apple-touch-icon" href="/img/favicon/favicon.png">
               <link rel="stylesheet" href="/vendor/fonts/be-vietnam-pro.css">
               <link rel="stylesheet" href="/vendor/fontawesome/all.min.css">
-              <link rel="stylesheet" href="/css/video-share.css?v=20261103-2">
+              <link rel="stylesheet" href="/css/video-share.css?v=20261216-1">
               <script type="application/ld+json">{{jsonLd}}</script>
             </head>
             <body>
@@ -176,8 +186,9 @@ public static class VideoSharePage
               </header>
               <main class="vp-main">
                 <section class="vp-player {{(landscape ? "is-landscape" : "is-portrait")}}">
-                  <div class="vp-player__media">
+                  <div class="vp-player__media"{{(m.AutoFullscreen ? " data-auto-fullscreen" : "")}}>
                     <video src="{{E(m.VideoUrl)}}" poster="{{E(poster)}}" controls playsinline preload="auto"></video>
+            {{(m.AutoFullscreen ? AutoFullscreenControls : "")}}
                   </div>
                   <div class="vp-player__content">
                     <span class="vp-eyebrow">{{E(m.Eyebrow)}}</span>
@@ -239,7 +250,7 @@ public static class VideoSharePage
         html.Append("""
               </main>
               <footer class="vp-footer">© TodoX · <a href="/">todox.vn</a></footer>
-              <script src="/js/video-share.js?v=20261117-1" defer></script>
+              <script src="/js/video-share.js?v=20261216-1" defer></script>
             </body>
             </html>
             """);

@@ -31,6 +31,8 @@
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
                 <MudSwitch T="bool" @bind-Value="_model.IsVisible" Color="Color.Success" Disabled="@(!_visibilityReady)"
                            Label="@(_model.IsVisible ? "Hiển thị trên landing: Có" : "Hiển thị trên landing: Không (đang ẩn, vẫn xem được qua link)")" />
+                <MudCheckBox T="bool" @bind-Value="_model.AutoFullscreen" Color="Color.Primary" Disabled="@(!_autoFullscreenReady)" data-testid="sample-auto-fullscreen"
+                             Label="Tự động full màn hình và bật tiếng khi mở link" />
                 @if (_model.Id != Guid.Empty)
                 {
                     <MudSwitch T="bool" @bind-Value="_overwrite" Color="Color.Warning" Disabled="@_busy"
@@ -40,6 +42,10 @@
             @if (!_visibilityReady)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">Cần chạy script <code>@LandingVideoSampleRepository.VisibilityScript</code> trên database để ẩn/hiện video mẫu.</MudAlert>
+            }
+            @if (!_autoFullscreenReady)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">Cần chạy script <code>@LandingVideoSampleRepository.AutoFullscreenScript</code> trên database để tắt tự động full màn hình.</MudAlert>
             }
             @if (_overwrite)
             {
@@ -233,6 +239,7 @@
     private bool _uploadingVideo;
     private bool _thumbnailsReady;
     private bool _visibilityReady = true;
+    private bool _autoFullscreenReady = true;
     private string? _error;
     // Overwrite mode: files of the saved sample that a new version replaced; deleted after a successful save.
     private bool _overwrite = true;
@@ -251,6 +258,8 @@
         catch (Exception ex) { Logger.LogWarning(ex, "Landing video sample thumbnail columns check failed."); }
         try { _visibilityReady = await Repository.SupportsVisibilityAsync(); }
         catch (Exception ex) { Logger.LogWarning(ex, "Landing video sample visibility column check failed."); }
+        try { _autoFullscreenReady = await Repository.SupportsAutoFullscreenAsync(); }
+        catch (Exception ex) { Logger.LogWarning(ex, "Landing video sample auto fullscreen column check failed."); }
 
         try
         {
@@ -272,7 +281,7 @@
                 Id = Source.Id, Title = Source.Title, Description = Source.Description, AspectRatio = Source.AspectRatio,
                 VideoUrl = Source.VideoUrl, PosterUrl = Source.PosterUrl, ServiceId = Source.ServiceId, SampleGroup = Source.SampleGroup,
                 ThumbnailLandscapeUrl = Source.ThumbnailLandscapeUrl, ShareImageUrl = Source.ShareImageUrl,
-                ThumbnailPortraitUrl = Source.ThumbnailPortraitUrl, IsVisible = Source.IsVisible,
+                ThumbnailPortraitUrl = Source.ThumbnailPortraitUrl, IsVisible = Source.IsVisible, AutoFullscreen = Source.AutoFullscreen,
                 CustomerId = Source.CustomerId, CustomerName = Source.CustomerName, CustomerVideoId = Source.CustomerVideoId
             };
             _customer = _customers.FirstOrDefault(c => c.Id == Source.CustomerId);

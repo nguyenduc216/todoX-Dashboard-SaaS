@@ -316,6 +316,41 @@ public sealed class LandingVideoSampleTests
     }
 
     [Fact]
+    public void Samples_open_full_screen_with_sound_by_default_and_can_opt_out()
+    {
+        // On by default for every sample, existing ones included; unticking it keeps the normal page.
+        Assert.True(new LandingVideoSample().AutoFullscreen);
+        var root = FindRoot();
+        var sql = File.ReadAllText(Path.Combine(root, LandingVideoSampleRepository.AutoFullscreenScript));
+        Assert.Contains("add column if not exists auto_fullscreen boolean not null default true;", sql);
+        Assert.DoesNotContain("drop ", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(Path.Combine(root, LandingVideoSampleRepository.AutoFullscreenScript.Replace(".sql", ".test.sql"))));
+
+        var repository = File.ReadAllText(Path.Combine(root, "TodoX.Web", "Services", "Landing", "LandingVideoSampleRepository.cs"));
+        Assert.Contains("{autoFullscreen} as AutoFullscreen", repository);
+        Assert.Contains("set auto_fullscreen = @AutoFullscreen", repository);
+        var dialog = File.ReadAllText(Path.Combine(root, "TodoX.Web", "Components", "Dialogs", "LandingVideoSampleDialog.razor"));
+        Assert.Contains("@bind-Value=\"_model.AutoFullscreen\"", dialog);
+        Assert.Contains("AutoFullscreen = Source.AutoFullscreen", dialog);
+
+        // todox.vn reads the column (on when the script has not run yet) and marks the player of the sample's page.
+        var landing = File.ReadAllText(Path.Combine(root, "TodoX.Landing", "Data", "VideoSampleRepository.cs"));
+        Assert.Contains("var autoFullscreenSelect = autoFullscreenColumn ? \"s.auto_fullscreen\" : \"true\";", landing);
+        var share = File.ReadAllText(Path.Combine(root, "TodoX.Landing", "Services", "VideoSharePage.cs"));
+        Assert.Contains("AutoFullscreen = sample.AutoFullscreen", share);
+        Assert.Contains("m.AutoFullscreen ? \" data-auto-fullscreen\"", share);
+        Assert.Contains("Bấm để bật tiếng", share);
+        // Industry videos (/video/{slug}) keep the normal page.
+        Assert.DoesNotContain("AutoFullscreen = video.", share);
+
+        // Sound blocked by the browser: keep playing muted and show the unmute button.
+        var script = File.ReadAllText(Path.Combine(root, "TodoX.Landing", "wwwroot", "js", "video-share.js"));
+        Assert.Contains("document.querySelectorAll('[data-auto-fullscreen]').forEach(autoFullscreen);", script);
+        Assert.Contains("video.muted = true;", script);
+        Assert.Contains("showUnmute(true);", script);
+    }
+
+    [Fact]
     public void Communication_samples_can_pick_a_customer_and_keep_old_versions()
     {
         // Only the built-in groups (Video truyền thông / TVC) take a customer; each maps to its "Video khách hàng" kind.

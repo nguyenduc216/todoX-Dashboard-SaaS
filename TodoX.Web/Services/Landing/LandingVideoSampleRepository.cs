@@ -26,6 +26,8 @@ public sealed class LandingVideoSample
     public string GroupName => ServiceName ?? LandingVideoSampleRepository.BuiltInGroupName(SampleGroup);
     // False hides the sample from the landing page (/mau-video, homepage) without deleting it.
     public bool IsVisible { get; set; } = true;
+    // True: the sample's own link (/mau-video/{slug}) opens the video full screen and tries to play it with sound.
+    public bool AutoFullscreen { get; set; } = true;
     // Optional customer of a built-in group sample ("Video truyền thông" / TVC) and its row in "Video khách hàng".
     public Guid? CustomerId { get; set; }
     public string? CustomerName { get; set; }
@@ -116,6 +118,25 @@ public sealed class LandingVideoSampleRepository(TodoXConnectionFactory db, Auth
         tx.Commit();
     }
     private static volatile bool _visibleColumnReady;
+    public const string AutoFullscreenScript = "database/manual/landing/20261216_landing_video_samples_auto_fullscreen.sql";
+    private static volatile bool _autoFullscreenReady;
+
+    private static async Task<bool> SupportsAutoFullscreenAsync(System.Data.IDbConnection connection, CancellationToken ct)
+    {
+        if (_autoFullscreenReady) return true;
+        var count = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            select count(*) from information_schema.columns
+            where table_schema = 'landing' and table_name = 'video_samples' and column_name = 'auto_fullscreen'
+            """, cancellationToken: ct));
+        return _autoFullscreenReady = count == 1;
+    }
+
+    public async Task<bool> SupportsAutoFullscreenAsync(CancellationToken ct = default)
+    {
+        if (_autoFullscreenReady) return true;
+        using var connection = await db.OpenAsync(ct);
+        return await SupportsAutoFullscreenAsync(connection, ct);
+    }
     public const string CustomerVersionsScript = "database/manual/landing/20261116_landing_video_sample_customer_versions.sql";
     private static volatile bool _customerVersionsReady;
 
@@ -258,6 +279,7 @@ public sealed class LandingVideoSampleRepository(TodoXConnectionFactory db, Auth
             : "null as ThumbnailPortraitUrl, null as ThumbnailLandscapeUrl, null as ShareImageUrl";
         var group = await SupportsGroupAsync(connection, ct) ? "s.sample_group" : "null";
         var visible = await SupportsVisibilityAsync(connection, ct) ? "s.is_visible" : "true";
+        var autoFullscreen = await SupportsAutoFullscreenAsync(connection, ct) ? "s.auto_fullscreen" : "true";
         var order = await SupportsSortOrderAsync(connection, ct) ? "s.sort_order nulls first, s.created_at desc" : "s.created_at desc";
         var customer = await SupportsCustomerVersionsAsync(connection, ct)
             ? "s.customer_id as CustomerId, s.customer_video_id as CustomerVideoId, (select coalesce(nullif(c.company_name, ''), c.full_name) from crm.customers c where c.id = s.customer_id) as CustomerName"
@@ -265,7 +287,7 @@ public sealed class LandingVideoSampleRepository(TodoXConnectionFactory db, Auth
         var rows = await connection.QueryAsync<LandingVideoSample>(new CommandDefinition($"""
             select s.id as Id, s.title as Title, s.description as Description, s.aspect_ratio as AspectRatio,
                    s.video_url as VideoUrl, s.poster_url as PosterUrl, s.service_id as ServiceId, sv.service_name as ServiceName,
-                   {group} as SampleGroup, {visible} as IsVisible, {thumbnails}, {customer}
+                   {group} as SampleGroup, {visible} as IsVisible, {autoFullscreen} as AutoFullscreen, {thumbnails}, {customer}
             from landing.video_samples s
             left join catalog.services sv on sv.id = s.service_id
             order by {order}
@@ -333,6 +355,12 @@ public sealed class LandingVideoSampleRepository(TodoXConnectionFactory db, Auth
                 new { sample.Id, sample.IsVisible }, cancellationToken: ct));
         else if (!sample.IsVisible)
             throw new InvalidOperationException($"Cần chạy script {VisibilityScript} trên database để ẩn video mẫu.");
+        if (await SupportsAutoFullscreenAsync(connection, ct))
+            await connection.ExecuteAsync(new CommandDefinition(
+                "update landing.video_samples set auto_fullscreen = @AutoFullscreen where id = @Id",
+                new { sample.Id, sample.AutoFullscreen }, cancellationToken: ct));
+        else if (!sample.AutoFullscreen)
+            throw new InvalidOperationException($"Cần chạy script {AutoFullscreenScript} trên database để tắt tự động full màn hình.");
         if (await SupportsCustomerVersionsAsync(connection, ct))
         {
             await connection.ExecuteAsync(new CommandDefinition(

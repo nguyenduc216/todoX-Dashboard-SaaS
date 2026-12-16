@@ -24,6 +24,8 @@ public sealed class VideoSample
     // False: not listed on /mau-video or the homepage, but its own link (/mau-video/{slug}) still plays it,
     // so a sample can be sent to one customer without publishing it.
     public bool IsVisible { get; set; } = true;
+    // True: its own link opens the video full screen and tries to play it with sound (set in Kho mẫu video).
+    public bool AutoFullscreen { get; set; } = true;
     /// <summary>Position set in Kho mẫu video (1 = first); null for a sample not placed yet.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int? SortOrder { get; set; }
@@ -100,13 +102,20 @@ public sealed partial class VideoSampleRepository(LandingConnectionFactory db, I
                 where table_schema = 'landing' and table_name = 'video_samples' and column_name = 'sort_order'
                 """, cancellationToken: ct)) == 1;
             var sortSelect = sortColumn ? "s.sort_order" : "null::integer";
+            // auto_fullscreen comes from database/manual/landing/20261216_landing_video_samples_auto_fullscreen.sql; on by default.
+            var autoFullscreenColumn = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                select count(*) from information_schema.columns
+                where table_schema = 'landing' and table_name = 'video_samples' and column_name = 'auto_fullscreen'
+                """, cancellationToken: ct)) == 1;
+            var autoFullscreenSelect = autoFullscreenColumn ? "s.auto_fullscreen" : "true";
             // Rows come in group order (services, then TVC, then "Video truyền thông"); videos are re-sorted by their Kho mẫu video position below.
             var rows = await connection.QueryAsync<VideoSample>(new CommandDefinition($"""
                 select s.id as Id, s.title as Title, s.description as Description, s.aspect_ratio as AspectRatio,
                        s.video_url as VideoUrl, s.poster_url as PosterUrl, {thumbnails}
                        coalesce(sv.service_code, case when {sampleGroup} = 'tvc' then '{TvcGroupCode}' end) as GroupCode,
                        coalesce(sv.service_name, case when {sampleGroup} = 'tvc' then '{TvcGroupName}' end) as GroupName,
-                       s.created_at as CreatedAt, {visibleSelect} as IsVisible, {sortSelect} as SortOrder
+                       s.created_at as CreatedAt, {visibleSelect} as IsVisible, {sortSelect} as SortOrder,
+                       {autoFullscreenSelect} as AutoFullscreen
                 from landing.video_samples s
                 left join catalog.services sv on sv.id = s.service_id
                 where (sv.id is null or sv.status = 'active')

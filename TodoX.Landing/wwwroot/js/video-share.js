@@ -68,6 +68,75 @@
     }
   }
 
+  // A sample whose "Tự động full màn hình" option is on (data-auto-fullscreen): opening its link shows the video over
+  // the whole screen and starts it with sound. Browsers only allow sound (and real full screen) after a tap, so when
+  // sound is blocked the video plays muted and a "Bấm để bật tiếng" button in the middle turns it on with that tap.
+  function autoFullscreen(media) {
+    const video = media.querySelector('video');
+    const unmute = media.querySelector('[data-vp-unmute]');
+    const close = media.querySelector('[data-vp-close]');
+    if (!video) return;
+    let realFullscreen = false;
+
+    const requestRealFullscreen = () => {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      const request = media.requestFullscreen || media.webkitRequestFullscreen;
+      if (!request) return; // iPhone: the full-window view is used as is.
+      try {
+        const result = request.call(media);
+        if (result && result.catch) result.catch(() => {});
+      } catch { /* not allowed without a tap */ }
+    };
+    const showUnmute = show => { if (unmute) unmute.hidden = !show; };
+    const exit = () => {
+      media.classList.remove('is-immersive');
+      document.documentElement.classList.remove('vp-immersive-open');
+      if (close) close.hidden = true;
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    };
+
+    media.classList.add('is-immersive');
+    document.documentElement.classList.add('vp-immersive-open');
+    if (close) close.hidden = false;
+    requestRealFullscreen();
+
+    video.muted = false;
+    const started = video.play();
+    if (started && started.then) {
+      started.then(() => showUnmute(video.muted)).catch(() => {
+        video.muted = true;
+        showUnmute(true);
+        video.play().catch(() => {});
+      });
+    }
+
+    if (unmute) unmute.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      video.muted = false;
+      if (video.volume === 0) video.volume = 1;
+      video.play().catch(() => {});
+      showUnmute(false);
+      if (media.classList.contains('is-immersive')) requestRealFullscreen();
+    });
+    video.addEventListener('volumechange', () => { if (!video.muted && video.volume > 0) showUnmute(false); });
+    if (close) close.addEventListener('click', event => { event.preventDefault(); exit(); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && media.classList.contains('is-immersive')) exit();
+    });
+    // Leaving the browser's full screen (Esc, back gesture) also closes the full-window view.
+    const onFullscreenChange = () => {
+      const current = document.fullscreenElement || document.webkitFullscreenElement;
+      if (current === media) realFullscreen = true;
+      else if (realFullscreen) { realFullscreen = false; exit(); }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  }
+
+  document.querySelectorAll('[data-auto-fullscreen]').forEach(autoFullscreen);
+
   document.addEventListener('click', event => {
     const link = event.target.closest('a[data-video-download]');
     if (link && isIos && navigator.canShare && navigator.canShare({ files: [new File([''], 'x.mp4', { type: 'video/mp4' })] })) {
