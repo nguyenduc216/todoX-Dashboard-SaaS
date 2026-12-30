@@ -1,7 +1,8 @@
 # TodoX monorepo
 
 Projects: `TodoX.Web` (dashboard), `TodoX.Landing`, `TodoX.EditVideoTool` (local MCP exe), `TodoX.ReupVideo` (local
-TikTok → Facebook reup app, offline). Per-project rules live in
+TikTok → Facebook reup app, offline), `TodoX.AutoPost` (local scheduled posting of video folders + Excel to fanpages,
+rules in its `AGENTS.md`). Per-project rules live in
 each project's `AGENTS.md` — read them before editing that project.
 
 ## Deploy

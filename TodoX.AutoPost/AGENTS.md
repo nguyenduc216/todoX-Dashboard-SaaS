@@ -1,0 +1,27 @@
+# todoX AutoPost (TodoX.AutoPost)
+
+Windows app (WinForms, .NET 10, `todox-autopost.exe`): videos in local folders + an Excel list → scheduled posts on
+Facebook fanpages, with the product link as the first comment. Shopee and personal Facebook profiles are reminders only:
+the app prepares the post and the user presses post.
+
+- `TodoX.AutoPost.Core` (net10.0, no UI): Excel, file matching, planning, queue, Facebook posting. Tests run on any OS.
+- `TodoX.AutoPost`: the window. `TodoX.AutoPost.Tests`: tests.
+
+## Rules
+
+- **Never post twice.** `queue.json` is saved before each step. No answer from Facebook = `NeedsCheck`: the app may ask
+  Facebook for the status, but only the user can post it again. Comment retries never touch the post.
+- **Shared with ReupVideo by linked files** (`Theme`, `ScrollHost`, `FacebookClient`, `TokenKeeper`, `AppSettings`,
+  `SecretProtector`, ...): a change there changes both apps, so run both test projects.
+- Tokens are DPAPI-encrypted, sent only to facebook.com, never in URLs or logs.
+- Commenting needs `pages_manage_engagement`, which ReupVideo tokens may lack.
+- Facebook has no API for personal profiles. Shopee Video's API needs an approved "Shopee Video Management" app and
+  has no comment call known to us; products are attached to the video. Do not automate their websites or apps.
+- Data: `%LOCALAPPDATA%\TodoX\AutoPost` (override: `TODOX_AUTOPOST_HOME`). No license, no self-update yet.
+
+## Build / test
+
+```
+dotnet test TodoX.AutoPost.Tests
+dotnet publish TodoX.AutoPost -c Release   # single self-contained exe, also builds on Linux
+```
