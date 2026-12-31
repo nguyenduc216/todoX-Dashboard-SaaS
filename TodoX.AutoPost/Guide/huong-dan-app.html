@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dùng todoX AutoPost | todoX AutoPost</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#fff;font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 80px}h1{font-size:30px;line-height:1.2;margin:8px 0 12px}h2{font-size:21px;color:#ffbe2e;margin:40px 0 10px}
+a{color:#ffbe2e}nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}nav a{padding:9px 16px;border:1px solid #2c2f38;border-radius:10px;text-decoration:none;color:#fff;background:#16181e}
+nav a[aria-current]{background:#ffbe2e;color:#0b0d10;font-weight:700}ol,ul{padding-left:24px}li{margin:7px 0}b{color:#fff}p,li,td{color:#d5d8df}
+code{background:#1e2129;padding:2px 6px;border-radius:5px;color:#f5dfa6;overflow-wrap:anywhere}.note{background:#2a2210;border-radius:10px;padding:12px 16px;margin:16px 0}
+.note p{margin:0;color:#f5dfa6}img{width:100%;height:auto;border:1px solid #2c2f38;border-radius:10px;margin:12px 0}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid #2c2f38}th{color:#ffbe2e}small{color:#a9afbd}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="huong-dan-facebook.html">Phần 1: Cài đặt Facebook</a><a href="huong-dan-app.html" aria-current=page>Phần 2: Dùng app</a></nav>
+<h1>Dùng todoX AutoPost</h1>
+<p>Bạn chuẩn bị một thư mục video và một file Excel. App đăng từng bài đúng giờ, rồi bình luận link sản phẩm. Nếu chưa thêm page, làm <a href="huong-dan-facebook.html">Phần 1: Cài đặt Facebook</a> trước.</p>
+
+<h2>Bước 1. Xem đã đủ điều kiện chưa</h2>
+<p>Mở <b>Cài đặt → Đã đủ chưa?</b>. Mục đỏ là chưa đăng được. Mục vàng là nên làm.</p>
+<img src="cai-dat.png" alt="Màn hình Cài đặt, tab Đã đủ chưa, liệt kê từng mục và trạng thái">
+<p>Nên bật <b>Khởi động cùng Windows</b> để app tự mở lại sau khi bật máy.</p>
+
+<h2>Bước 2. Chọn thư mục video</h2>
+<p>Mở <b>Lên lịch</b>, bấm <b>Thêm thư mục</b>. Chọn được nhiều thư mục. App nhận file .mp4, .mov và .m4v.</p>
+
+<h2>Bước 3. Điền file mapping</h2>
+<p>Bấm <b>Tạo file mẫu từ các video này</b>. File Excel mở ra đã có sẵn tên từng video. Mỗi dòng là một bài đăng:</p>
+<div class="wrap"><table>
+<tr><th>Cột</th><th>Điền gì</th></tr>
+<tr><td>Tên video</td><td>Tên file video. Hai thư mục có video trùng tên thì ghi <code>thư mục/tên video</code>.</td></tr>
+<tr><td>Nội dung</td><td>Chữ của bài viết. Để trống thì dùng tên video.</td></tr>
+<tr><td>Hashtag</td><td><code>#review #giadung</code> hoặc <code>review, gia dụng</code>.</td></tr>
+<tr><td>Page</td><td>Chọn trong danh sách. Nhiều page thì cách nhau bằng dấu phẩy.</td></tr>
+<tr><td>Giờ đăng</td><td>Đủ ngày và giờ, dạng <code>31/01/2027 20:00</code>.</td></tr>
+<tr><td>Link sản phẩm</td><td>Link được bình luận dưới bài. Để trống thì không bình luận.</td></tr>
+<tr><td>Nội dung bình luận</td><td>Chữ đi kèm link. Để trống thì dùng mẫu ở <b>Cài đặt → Nội dung và giới hạn</b>.</td></tr>
+</table></div>
+<p>Điền xong, bấm lưu trong Excel.</p>
+
+<h2>Bước 4. Xem lại và bấm OK</h2>
+<ol>
+<li>Bấm <b>Chọn file mapping</b> và chọn file vừa lưu.</li>
+<li>Xem cột <b>Kiểm tra</b>. Dòng đỏ sẽ không được đăng. Sửa trong Excel, lưu lại rồi bấm <b>Đọc lại file</b>.</li>
+<li>Bấm <b>OK, tự đăng theo lịch</b> và xác nhận.</li>
+</ol>
+<img src="len-lich.png" alt="Màn hình Lên lịch với bảng xem lại, cột Kiểm tra và nút OK">
+
+<h2>Bước 5. Để app chạy</h2>
+<p>Bấm dấu X, app ẩn xuống góc phải thanh Taskbar và vẫn chạy. Máy phải bật và có mạng. Tắt máy hoặc gập máy thì app không đăng được. Bài trễ quá 12 giờ sẽ không tự đăng bù.</p>
+
+<h2>Bước 6. Xem kết quả</h2>
+<p>Mở <b>Hàng chờ</b>. Con số bên cạnh là số bài cần bạn xử lý.</p>
+<img src="hang-cho.png" alt="Màn hình Hàng chờ với trạng thái từng bài và các nút xử lý">
+<div class="wrap"><table>
+<tr><th>Trạng thái</th><th>Nghĩa là gì, làm gì</th></tr>
+<tr><td>Chờ đến giờ</td><td>Chưa tới giờ. Không cần làm gì.</td></tr>
+<tr><td>Tạm giữ</td><td>Page đang nghỉ giữa hai bài, đã đủ số bài trong ngày, hoặc cần token mới. Xem cột Chi tiết.</td></tr>
+<tr><td>Đã đăng</td><td>Video đã lên page. Link được bình luận sau khi Facebook xử lý xong video, có thể mất vài phút.</td></tr>
+<tr><td>Cần kiểm tra</td><td>Mất mạng giữa chừng. Mở page xem: có bài rồi thì bấm <b>Video đã lên trang rồi</b>, chưa có thì bấm <b>Đăng ngay / Đăng lại</b>.</td></tr>
+<tr><td>LỖI ở Trạng thái</td><td>Đọc cột Chi tiết, sửa, rồi bấm <b>Đăng ngay / Đăng lại</b>.</td></tr>
+<tr><td>LỖI ở Bình luận link</td><td>Bài đã lên, chỉ thiếu link. Sửa xong bấm <b>Bình luận link lại</b>. App không đăng lại video.</td></tr>
+</table></div>
+<p>Muốn dừng tất cả, bấm <b>Tạm dừng đăng</b> ở đầu trang.</p>
+
+<h2>Cập nhật app</h2>
+<p>App tự tải bản mới từ todox.vn và khởi động lại khi không có bài đang đăng. Lịch và cài đặt giữ nguyên. Muốn cập nhật ngay, mở <b>Cài đặt → Hệ thống</b>.</p>
+<p>Cần hỗ trợ: 0366 699 961, hello@todox.vn</p>
+</main>
+</body>
+</html>

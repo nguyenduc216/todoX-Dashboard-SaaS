@@ -319,6 +319,7 @@ app.MapGet("/mau-video", () => Results.File(Path.Combine(app.Environment.WebRoot
 app.MapGet("/todo-app", () => Results.File(Path.Combine(app.Environment.WebRootPath, "todo-app.html"), "text/html; charset=utf-8"));
 app.MapGet("/editvideo", () => Results.File(Path.Combine(app.Environment.WebRootPath, "editvideo.html"), "text/html; charset=utf-8"));
 app.MapGet("/reupvideo", () => Results.File(Path.Combine(app.Environment.WebRootPath, "reupvideo.html"), "text/html; charset=utf-8"));
+app.MapGet("/autopost", () => Results.File(Path.Combine(app.Environment.WebRootPath, "autopost.html"), "text/html; charset=utf-8"));
 app.MapGet("/downloader", () => Results.File(Path.Combine(app.Environment.WebRootPath, "downloader.html"), "text/html; charset=utf-8"));
 
 // "Tải app": desktop apps whose builds sit in {Downloads:Root}/{app} on the server (see AppDownloads).

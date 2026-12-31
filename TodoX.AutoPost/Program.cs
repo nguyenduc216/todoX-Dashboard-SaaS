@@ -5,6 +5,10 @@ using System.Windows.Forms;
 using TodoX.AutoPost;
 using TodoX.AutoPost.App;
 using TodoX.ReupVideo;
+using TodoX.ReupVideo.Core;
+
+// After a self-update: wait for the old copy to close (it holds the single-instance lock), remove the old file.
+AppUpdater.FinishUpdate(args);
 
 var home = Environment.GetEnvironmentVariable("TODOX_AUTOPOST_HOME");
 var paths = new AppPaths(string.IsNullOrWhiteSpace(home)
@@ -34,6 +38,19 @@ Application.ThreadException += (_, e) =>
         MainForm.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 };
 AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Report("LỖI NGHIÊM TRỌNG: " + e.ExceptionObject);
+
+// "Khởi động cùng Windows" must point at this exe: its name changes with every update.
+try
+{
+    if (Startup.Enabled)
+    {
+        Startup.Enabled = true;
+    }
+}
+catch (Exception ex)
+{
+    log.Report("Không cập nhật được mục khởi động cùng Windows: " + ex.Message);
+}
 
 ApplicationConfiguration.Initialize();
 Application.Run(new MainForm(paths, log, args.Contains("--minimized", StringComparer.OrdinalIgnoreCase)));

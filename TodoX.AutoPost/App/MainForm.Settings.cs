@@ -38,9 +38,10 @@ public sealed partial class MainForm
         _setup.Height = S(190);
         _setup.ShowItemToolTips = true;
         page.Controls.Add(_setup);
+        page.Controls.Add(Line(Do("Hướng dẫn cài đặt Facebook", () => OpenGuide(Guide.Facebook), true), Do("Hướng dẫn dùng app", () => OpenGuide(Guide.App))));
 
         page.Controls.Add(Section("Ứng dụng Facebook"));
-        page.Controls.Add(Theme.Text("Mở ứng dụng của bạn trên trang Facebook dành cho nhà phát triển, chuyển App Mode từ Development sang Live. " +
+        page.Controls.Add(Theme.Text("Mở ứng dụng của bạn trên trang Facebook dành cho nhà phát triển, vào Publish và bấm Publish để chuyển sang Live. " +
                                      "Chỉ đăng lên page của chính bạn thì không cần Facebook xét duyệt.", Muted, maxWidth: 960));
         var live = Check("Ứng dụng Facebook của tôi đã ở chế độ Live", _settings.FacebookAppIsLive);
         live.CheckedChanged += (_, _) => { _settings.FacebookAppIsLive = live.Checked; SaveSettings(); RefreshSetup(); };
@@ -99,7 +100,7 @@ public sealed partial class MainForm
         page.Controls.Add(Line(DoAsync("Lấy từ ReupVideo trên máy này", ImportFromReupAsync, true)));
         page.Controls.Add(Theme.Text("Hoặc dán User access token tạo ở Graph API Explorer với các quyền: pages_show_list, " + string.Join(", ", FanpageApi.NeededPermissions) +
                                      ".\nQuyền pages_manage_engagement dùng để bình luận link sản phẩm. Token đang dùng cho ReupVideo có thể chưa có quyền này.", Muted, maxWidth: 960));
-        page.Controls.Add(Line(_userToken, DoAsync("Lấy danh sách fanpage", ImportPagesAsync, true), Do("Mở Graph API Explorer", () => Open("https://developers.facebook.com/tools/explorer/"))));
+        page.Controls.Add(Line(_userToken, DoAsync("Lấy danh sách fanpage", ImportPagesAsync, true), Do("Mở Graph API Explorer", () => Open("https://developers.facebook.com/tools/explorer/")), Do("Xem hướng dẫn", () => OpenGuide(Guide.Facebook))));
 
         page.Controls.Add(Section("Ứng dụng Facebook của bạn (để token tự gia hạn)"));
         page.Controls.Add(Theme.Text("Lưu App ID và App Secret trước khi dán token ở trên. Token và App Secret được mã hoá bằng Windows và chỉ gửi tới Facebook.", Muted, maxWidth: 960));
@@ -359,8 +360,9 @@ public sealed partial class MainForm
     private Control BuildSystemTab()
     {
         var page = Page(out var host);
+        AddUpdateSection(page);
         page.Controls.Add(Section("Dữ liệu"));
-        page.Controls.Add(Theme.Text("Mọi dữ liệu nằm trên máy này, app chỉ kết nối tới Facebook:\n" + _paths.Root, Muted, maxWidth: 960));
+        page.Controls.Add(Theme.Text("Mọi dữ liệu nằm trên máy này, app chỉ kết nối tới Facebook (đăng bài) và todox.vn (hỏi bản mới):\n" + _paths.Root, Muted, maxWidth: 960));
         page.Controls.Add(Line(Do("Mở thư mục dữ liệu", () => Open(_paths.Root)),
             Do("Mở nhật ký", () => { Directory.CreateDirectory(_paths.LogsDir); Open(_paths.LogsDir); })));
         return host;

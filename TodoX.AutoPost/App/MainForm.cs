@@ -77,6 +77,7 @@ public sealed partial class MainForm : Form
         AddPage("Lên lịch", BuildPlanPage());
         AddPage("Hàng chờ", BuildQueuePage());
         AddPage("Cài đặt", BuildSettingsPage());
+        AddGuideButton();
         ShowPage(PagePlan);
         SetupTray();
 
@@ -100,6 +101,7 @@ public sealed partial class MainForm : Form
         RefreshFolders();
         RefreshPages();
         RefreshQueue();
+        SetupUpdater();
         _repaint.Start();
         _timer.Start();
         _log.Report($"{AppName} {Version} sẵn sàng.");
@@ -142,7 +144,7 @@ public sealed partial class MainForm : Form
 
     private async Task TickAsync()
     {
-        if (_ticking)
+        if (_ticking || _installing)
         {
             return;
         }
@@ -176,6 +178,7 @@ public sealed partial class MainForm : Form
         {
             _lastTick = DateTime.Now;
             _ticking = false;
+            TryInstallQuietly();
             Awake.Keep(_settings.KeepAwake && !_settings.Paused && _queue.HasWork);
         }
     }
@@ -234,6 +237,27 @@ public sealed partial class MainForm : Form
         page.Dock = DockStyle.Fill;
         _content.Controls.Add(page);
         _nav.Add((button, page));
+    }
+
+    private void AddGuideButton()
+    {
+        var guide = Do("?  Hướng dẫn từng bước", () => OpenGuide(_settings.Facebook.FacebookPages.Count == 0 ? Guide.Facebook : Guide.App));
+        guide.AutoSize = false;
+        guide.Size = new Size(S(202), S(42));
+        guide.Margin = P(0, 14, 0, 0);
+        _sidebar.Controls.Add(guide);
+    }
+
+    private void OpenGuide(string page)
+    {
+        try
+        {
+            Open(Guide.Extract(Path.Combine(_paths.Root, "huong-dan"), page));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Tell("Không mở được hướng dẫn: " + ex.Message);
+        }
     }
 
     private void ShowPage(int index)

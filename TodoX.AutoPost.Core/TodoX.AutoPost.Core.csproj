@@ -16,6 +16,7 @@
     <Compile Include="..\TodoX.ReupVideo\Storage\AppSettings.cs" Link="Reup\AppSettings.cs" />
     <Compile Include="..\TodoX.ReupVideo\Storage\SecretProtector.cs" Link="Reup\SecretProtector.cs" />
     <Compile Include="..\TodoX.ReupVideo\Storage\TokenHistory.cs" Link="Reup\TokenHistory.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Core\AppUpdater.cs" Link="Reup\AppUpdater.cs" />
     <Compile Include="..\TodoX.ReupVideo\Core\TokenKeeper.cs" Link="Reup\TokenKeeper.cs" />
     <Compile Include="..\TodoX.ReupVideo\Core\SchedulePlanner.cs" Link="Reup\SchedulePlanner.cs" />
   </ItemGroup>

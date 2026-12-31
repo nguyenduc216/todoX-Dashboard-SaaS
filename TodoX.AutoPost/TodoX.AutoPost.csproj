@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>todox-autopost</AssemblyName>
     <RootNamespace>TodoX.AutoPost</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>todoX AutoPost</Product>
     <Company>TodoX</Company>
     <ApplicationIcon>..\TodoX.ReupVideo\Assets\favicon.ico</ApplicationIcon>
@@ -30,6 +30,11 @@
     <Compile Include="..\TodoX.ReupVideo\App\Theme.cs" Link="Reup\Theme.cs" />
     <Compile Include="..\TodoX.ReupVideo\App\ScrollHost.cs" Link="Reup\ScrollHost.cs" />
     <EmbeddedResource Include="..\TodoX.ReupVideo\Assets\todox-logo.png" LogicalName="todox-logo.png" />
+  </ItemGroup>
+
+  <!-- In-app guide (App/Guide.cs): written to the data folder and opened in the browser. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Guide\*" LogicalName="guide/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

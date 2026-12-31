@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt Facebook để app tự đăng | todoX AutoPost</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#fff;font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 80px}h1{font-size:30px;line-height:1.2;margin:8px 0 12px}h2{font-size:21px;color:#ffbe2e;margin:40px 0 10px}
+a{color:#ffbe2e}nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}nav a{padding:9px 16px;border:1px solid #2c2f38;border-radius:10px;text-decoration:none;color:#fff;background:#16181e}
+nav a[aria-current]{background:#ffbe2e;color:#0b0d10;font-weight:700}ol,ul{padding-left:24px}li{margin:7px 0}b{color:#fff}p,li,td{color:#d5d8df}
+code{background:#1e2129;padding:2px 6px;border-radius:5px;color:#f5dfa6;overflow-wrap:anywhere}.note{background:#2a2210;border-radius:10px;padding:12px 16px;margin:16px 0}
+.note p{margin:0;color:#f5dfa6}img{width:100%;height:auto;border:1px solid #2c2f38;border-radius:10px;margin:12px 0}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid #2c2f38}th{color:#ffbe2e}small{color:#a9afbd}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="huong-dan-facebook.html" aria-current=page>Phần 1: Cài đặt Facebook</a><a href="huong-dan-app.html">Phần 2: Dùng app</a></nav>
+<h1>Cài đặt Facebook để app tự đăng</h1>
+<p>Làm một lần. Xong phần này, app có quyền đăng video và bình luận trên page của bạn. Tài khoản Facebook bạn dùng phải là quản trị viên của page.</p>
+<div class="note"><p>Tên nút giữ nguyên tiếng Anh như trên trang Facebook. Các bước theo tài liệu của Facebook xem ngày 31/12/2026. Facebook hay đổi giao diện, nên nút có thể nằm chỗ khác hoặc hiện bằng tiếng Việt. Riêng nút bấm khi lấy token (bước 5), tài liệu không ghi rõ từng bước, nên bạn có thể thấy hơi khác.</p></div>
+
+<h2>Đã cài ReupVideo trên máy này?</h2>
+<p>Trong AutoPost, mở <b>Cài đặt → Fanpage</b>, bấm <b>Lấy từ ReupVideo trên máy này</b>. Nếu cột Kiểm tra báo OK, bạn chỉ còn làm bước 4. Nếu báo thiếu quyền, làm bước 2, bước 4 và bước 5 với ứng dụng Facebook đang có.</p>
+
+<h2>Bước 1. Tạo ứng dụng Facebook</h2>
+<ol>
+<li>Mở <a href="https://developers.facebook.com/apps/">developers.facebook.com/apps</a>, đăng nhập. Lần đầu, Facebook yêu cầu đăng ký tài khoản nhà phát triển.</li>
+<li>Bấm <b>Create app</b>, nhập tên ứng dụng và email liên hệ, bấm <b>Next</b>.</li>
+<li>Ở phần chọn mục đích, chọn <b>Manage everything on your Page</b>. Không thấy thì đổi bộ lọc sang <b>All</b>.</li>
+<li>Ở phần doanh nghiệp, chọn tài khoản doanh nghiệp của bạn, hoặc <b>I don't want to connect a business portfolio yet</b>.</li>
+<li>Bấm <b>Next</b> đến hết rồi tạo ứng dụng.</li>
+</ol>
+
+<h2>Bước 2. Thêm quyền</h2>
+<ol>
+<li>Trong ứng dụng, mở <b>Dashboard</b>, chọn <b>Customize the Manage everything on your Page use case</b>.</li>
+<li>Bấm <b>Add</b> ở từng quyền sau:
+<ul>
+<li><code>pages_manage_posts</code>: đăng video</li>
+<li><code>pages_read_engagement</code>: đọc thông tin bài đăng</li>
+<li><code>pages_manage_engagement</code>: bình luận link sản phẩm</li>
+</ul></li>
+</ol>
+<p>Quyền <code>pages_show_list</code> (lấy danh sách page) đã có sẵn.</p>
+
+<h2>Bước 3. Chép App ID và App secret vào AutoPost</h2>
+<ol>
+<li>Trên trang ứng dụng, mở <b>App settings → Basic</b>. Chép <b>App ID</b>, rồi bấm <b>Show</b> để chép <b>App secret</b>.</li>
+<li>Trong AutoPost, mở <b>Cài đặt → Fanpage</b>, dán vào mục <b>Ứng dụng Facebook của bạn</b>, bấm <b>Lưu</b>.</li>
+</ol>
+<div class="note"><p>App secret giống như mật khẩu: chỉ dán vào app, không gửi qua tin nhắn cho ai.</p></div>
+
+<h2>Bước 4. Bật ứng dụng (Live)</h2>
+<p>Khi ứng dụng chưa bật, <a href="https://developers.facebook.com/docs/development/build-and-test/app-modes">chỉ người có vai trò trong ứng dụng thấy bài đăng</a>. Khách của bạn sẽ không thấy.</p>
+<ol>
+<li>Ở <b>App settings → Basic</b>, điền <b>Privacy policy URL</b>, đường dẫn hướng dẫn xoá dữ liệu, biểu tượng ứng dụng (ảnh vuông từ 512 đến 1024 điểm ảnh) và <b>Category</b>. Bấm <b>Save changes</b>.</li>
+<li>Ở menu trái, mở <b>Publish</b>, bấm nút <b>Publish</b> ở góc dưới bên phải. Có nơi nút này tên là <b>Go live</b>, hoặc là công tắc <b>App Mode</b> từ Development sang Live.</li>
+<li>Trong AutoPost, mở <b>Cài đặt → Đã đủ chưa?</b>, tick <b>Ứng dụng Facebook của tôi đã ở chế độ Live</b>.</li>
+</ol>
+<p>Nút Publish bị mờ thì Facebook sẽ ghi còn thiếu mục nào. Bạn chỉ đăng lên page của chính mình nên <a href="https://developers.facebook.com/documentation/development/release.md">không cần App Review</a>.</p>
+
+<h2>Bước 5. Lấy token và đưa page vào AutoPost</h2>
+<p>Làm sau bước 3, vì app cần App ID và App secret để đổi sang token dài hạn.</p>
+<ol>
+<li>Mở <a href="https://developers.facebook.com/tools/explorer/">Graph API Explorer</a>.</li>
+<li>Ở ô <b>Meta App</b>, chọn đúng ứng dụng vừa tạo.</li>
+<li>Ở ô <b>User or Page</b>, chọn lấy <b>User token</b>, không chọn page.</li>
+<li>Ở phần <b>Permissions</b>, chọn đủ bốn quyền: <code>pages_show_list</code>, <code>pages_manage_posts</code>, <code>pages_read_engagement</code>, <code>pages_manage_engagement</code>.</li>
+<li>Bấm nút lấy token (<b>Generate Access Token</b> hoặc <b>Get Access Token</b>). Khi Facebook hỏi, chọn tất cả page bạn muốn đăng và đồng ý.</li>
+<li>Chép token, dán ngay vào ô <b>User access token</b> trong <b>Cài đặt → Fanpage</b> của AutoPost, bấm <b>Lấy danh sách fanpage</b>. Token này chỉ dùng được trong thời gian ngắn.</li>
+</ol>
+<p>Cột <b>Kiểm tra</b> báo OK là xong. App tự gia hạn token về sau, và báo cho bạn nếu không gia hạn được.</p>
+
+<h2>Khi bị lỗi</h2>
+<div class="wrap"><table>
+<tr><th>Bạn thấy</th><th>Cách xử lý</th></tr>
+<tr><td>Không có page nào</td><td>Làm lại bước 5. Trong cửa sổ của Facebook, nhớ chọn các page.</td></tr>
+<tr><td>Thiếu quyền <code>pages_manage_engagement</code></td><td>Thêm quyền ở bước 2, rồi lấy token mới ở bước 5. Khi chưa có quyền này, video vẫn đăng được nhưng không bình luận được link.</td></tr>
+<tr><td>Token hết hạn sau vài giờ</td><td>App chưa đổi được sang token dài hạn. Kiểm tra bước 3, và ô <b>Meta App</b> ở bước 5 phải đúng ứng dụng đó.</td></tr>
+<tr><td>Bạn thấy bài, người khác không thấy</td><td>Ứng dụng chưa bật. Làm bước 4.</td></tr>
+<tr><td>Facebook hạn chế trang</td><td>Facebook nghi đăng quá nhiều. App tự dừng page đó một thời gian. Nên giảm số bài mỗi ngày.</td></tr>
+</table></div>
+<p><a href="huong-dan-app.html">Tiếp theo: Phần 2, dùng app</a></p>
+</main>
+</body>
+</html>

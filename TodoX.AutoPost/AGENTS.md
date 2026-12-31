@@ -21,7 +21,11 @@ the app prepares the post and the user presses post.
 - Commenting needs `pages_manage_engagement`, which ReupVideo tokens may lack.
 - Facebook has no API for personal profiles. Shopee Video's API needs an approved "Shopee Video Management" app and
   has no comment call known to us; products are attached to the video. Do not automate their websites or apps.
-- Data: `%LOCALAPPDATA%\TodoX\AutoPost` (override: `TODOX_AUTOPOST_HOME`). No license, no self-update yet.
+- Data: `%LOCALAPPDATA%\TodoX\AutoPost` (override: `TODOX_AUTOPOST_HOME`). No license.
+- Self-update is ReupVideo's `AppUpdater` with its own channel (`autopost`); it never installs while a post is being sent.
+  Release: `tools/autopost/Build-AutoPostRelease.ps1`.
+- The guide (`Guide/*.html`, embedded, opened from the app) quotes button names and has screenshots with sample data:
+  update it when a screen, a column or a Facebook step changes.
 
 ## Build / test
 

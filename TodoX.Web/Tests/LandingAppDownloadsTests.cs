@@ -58,6 +58,17 @@ public sealed class LandingAppDownloadsTests : IDisposable
     }
 
     [Fact]
+    public void AutoPostIsServedFromItsOwnFolder()
+    {
+        ReleaseFor("autopost", """{"app":"autopost","version":"0.3.0","files":[{"name":"todoX-AutoPost-0.3.0.exe","kind":"app","sha256":"AA11"}]}""", "todoX-AutoPost-0.3.0.exe");
+
+        var release = AppDownloads.Latest(_root, "autopost");
+
+        Assert.Equal(("autopost", "0.3.0", "todoX-AutoPost-0.3.0.exe", "AA11"), (release!.App, release.Version, release.FileName, release.Sha256));
+        Assert.Null(AppDownloads.Latest(_root, "reupvideo"));
+    }
+
+    [Fact]
     public void RulesAreServedOnlyWhenValidJsonObject()
     {
         // todoX Downloader polls /api/landing/apps/downloader/rules for new ways to find videos.
