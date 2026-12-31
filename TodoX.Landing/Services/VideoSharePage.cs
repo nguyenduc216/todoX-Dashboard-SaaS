@@ -98,10 +98,9 @@ public static class VideoSharePage
             .ToList()
     };
 
-    // Shown only while the auto full screen view is open (video-share.js toggles them).
+    // Shown only while the auto full screen view is open (video-share.js toggles it).
     private const string AutoFullscreenControls = """
                         <button type="button" class="vp-unmute" data-vp-unmute hidden><i class="fa-solid fa-volume-high"></i> <span>Bấm để bật tiếng</span></button>
-                        <button type="button" class="vp-close" data-vp-close hidden aria-label="Thoát toàn màn hình"><i class="fa-solid fa-xmark"></i></button>
         """;
 
     // Same name the /tai-xuong endpoint gives the file (todox-{slug}.mp4), used by the iPhone "Lưu video" sheet.
@@ -176,7 +175,8 @@ public static class VideoSharePage
               <link rel="apple-touch-icon" href="/img/favicon/favicon.png">
               <link rel="stylesheet" href="/vendor/fonts/be-vietnam-pro.css">
               <link rel="stylesheet" href="/vendor/fontawesome/all.min.css">
-              <link rel="stylesheet" href="/css/video-share.css?v=20261216-1">
+              <link rel="stylesheet" href="/css/video-share.css?v=20261231-1">
+              <link rel="stylesheet" href="/css/video-fullscreen.css?v=20261231-1">
               <script type="application/ld+json">{{jsonLd}}</script>
             </head>
             <body>
@@ -186,7 +186,7 @@ public static class VideoSharePage
               </header>
               <main class="vp-main">
                 <section class="vp-player {{(landscape ? "is-landscape" : "is-portrait")}}">
-                  <div class="vp-player__media"{{(m.AutoFullscreen ? " data-auto-fullscreen" : "")}}>
+                  <div class="vp-player__media" data-video-fullscreen{{(m.AutoFullscreen ? " data-auto-fullscreen" : "")}}>
                     <video src="{{E(m.VideoUrl)}}" poster="{{E(poster)}}" controls playsinline preload="auto"></video>
             {{(m.AutoFullscreen ? AutoFullscreenControls : "")}}
                   </div>
@@ -250,7 +250,8 @@ public static class VideoSharePage
         html.Append("""
               </main>
               <footer class="vp-footer">© TodoX · <a href="/">todox.vn</a></footer>
-              <script src="/js/video-share.js?v=20261216-1" defer></script>
+              <script src="/js/video-fullscreen.js?v=20261231-1" defer></script>
+              <script src="/js/video-share.js?v=20261231-1" defer></script>
             </body>
             </html>
             """);

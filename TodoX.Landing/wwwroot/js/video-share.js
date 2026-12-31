@@ -38,20 +38,25 @@
   async function saveOnIos(link) {
     const label = link.querySelector('span');
     const setLabel = text => { if (label) label.textContent = text; };
-    let file = prepared.get(link);
+    // The popup reuses one link for every video, so the prepared file only counts for the address it came from.
+    const saved = prepared.get(link);
+    let file = saved && saved.href === link.href ? saved.file : null;
+    const idleLabel = link.dataset.idleLabel || (label ? label.textContent : '');
+    link.dataset.idleLabel = idleLabel;
     if (!file) {
       if (link.dataset.busy) return;
       link.dataset.busy = '1';
       setLabel('Đang chuẩn bị video…');
       try {
-        const response = await fetch(link.href, { credentials: 'same-origin' });
+        const href = link.href;
+        const response = await fetch(href, { credentials: 'same-origin' });
         const type = (response.headers.get('content-type') || '').split(';')[0];
         if (!response.ok || !type.startsWith('video/')) throw new Error('not a video');
         const blob = await response.blob();
         file = new File([blob], link.dataset.fileName || 'todox-video.mp4', { type: blob.type || type });
-        prepared.set(link, file);
+        prepared.set(link, { href, file });
       } catch {
-        setLabel('Tải xuống');
+        setLabel(idleLabel);
         window.location.href = link.href;
         return;
       } finally {
@@ -60,9 +65,9 @@
     }
     try {
       await navigator.share({ files: [file] });
-      setLabel('Tải xuống');
+      setLabel(idleLabel);
     } catch (error) {
-      if (error && error.name === 'AbortError') { setLabel('Tải xuống'); return; }
+      if (error && error.name === 'AbortError') { setLabel(idleLabel); return; }
       // Preparing took too long for iOS to treat the sheet as a reply to the tap: the next tap opens it at once.
       setLabel('Bấm lần nữa để lưu video');
     }
@@ -74,32 +79,11 @@
   function autoFullscreen(media) {
     const video = media.querySelector('video');
     const unmute = media.querySelector('[data-vp-unmute]');
-    const close = media.querySelector('[data-vp-close]');
+    const view = fullscreenViews.get(media);
     if (!video) return;
-    let realFullscreen = false;
-
-    const requestRealFullscreen = () => {
-      if (document.fullscreenElement || document.webkitFullscreenElement) return;
-      const request = media.requestFullscreen || media.webkitRequestFullscreen;
-      if (!request) return; // iPhone: the full-window view is used as is.
-      try {
-        const result = request.call(media);
-        if (result && result.catch) result.catch(() => {});
-      } catch { /* not allowed without a tap */ }
-    };
     const showUnmute = show => { if (unmute) unmute.hidden = !show; };
-    const exit = () => {
-      media.classList.remove('is-immersive');
-      document.documentElement.classList.remove('vp-immersive-open');
-      if (close) close.hidden = true;
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
-    };
 
-    media.classList.add('is-immersive');
-    document.documentElement.classList.add('vp-immersive-open');
-    if (close) close.hidden = false;
-    requestRealFullscreen();
+    if (view) view.enter();
 
     video.muted = false;
     const started = video.play();
@@ -118,23 +102,29 @@
       if (video.volume === 0) video.volume = 1;
       video.play().catch(() => {});
       showUnmute(false);
-      if (media.classList.contains('is-immersive')) requestRealFullscreen();
+      if (view && view.isOpen()) view.enter();
     });
     video.addEventListener('volumechange', () => { if (!video.muted && video.volume > 0) showUnmute(false); });
-    if (close) close.addEventListener('click', event => { event.preventDefault(); exit(); });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && media.classList.contains('is-immersive')) exit();
-    });
-    // Leaving the browser's full screen (Esc, back gesture) also closes the full-window view.
-    const onFullscreenChange = () => {
-      const current = document.fullscreenElement || document.webkitFullscreenElement;
-      if (current === media) realFullscreen = true;
-      else if (realFullscreen) { realFullscreen = false; exit(); }
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   }
 
+  // Full screen view with the floating TodoX button (video-fullscreen.js). Its menu uses the download link and the
+  // share button that stand next to the video.
+  const fullscreenViews = new Map();
+  if (window.TodoXVideoFullscreen) {
+    document.querySelectorAll('[data-video-fullscreen]').forEach(media => {
+      const scope = media.closest('.vp-player, .vs-player');
+      fullscreenViews.set(media, window.TodoXVideoFullscreen.attach(media, () => {
+        const download = scope.querySelector('a[data-video-download]:not(.vfs-item):not([hidden])');
+        const shareButton = scope.querySelector('[data-share-url]:not([hidden])');
+        return {
+          downloadUrl: download ? download.href : '',
+          fileName: download ? download.dataset.fileName : '',
+          shareUrl: shareButton ? shareButton.dataset.shareUrl : '',
+          title: shareButton ? shareButton.dataset.shareTitle : ''
+        };
+      }));
+    });
+  }
   document.querySelectorAll('[data-auto-fullscreen]').forEach(autoFullscreen);
 
   document.addEventListener('click', event => {
