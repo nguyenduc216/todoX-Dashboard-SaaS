@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No UI here, so the tests also run on Linux/CI. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>TodoX.AutoPost</RootNamespace>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <!-- Fanpage login / token renewal is the same code as ReupVideo: linked, not copied. -->
+  <ItemGroup>
+    <Compile Include="..\TodoX.ReupVideo\AppPaths.cs" Link="Reup\AppPaths.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Facebook\FacebookClient.cs" Link="Reup\FacebookClient.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Storage\AppSettings.cs" Link="Reup\AppSettings.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Storage\SecretProtector.cs" Link="Reup\SecretProtector.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Storage\TokenHistory.cs" Link="Reup\TokenHistory.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Core\AppUpdater.cs" Link="Reup\AppUpdater.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Core\TokenKeeper.cs" Link="Reup\TokenKeeper.cs" />
+    <Compile Include="..\TodoX.ReupVideo\Core\SchedulePlanner.cs" Link="Reup\SchedulePlanner.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TodoX.AutoPost.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
+  </ItemGroup>
+
+</Project>

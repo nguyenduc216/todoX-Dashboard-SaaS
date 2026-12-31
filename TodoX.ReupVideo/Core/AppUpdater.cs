@@ -7,26 +7,38 @@ namespace TodoX.ReupVideo.Core;
 
 public sealed record UpdateInfo(Version Version, string FileName, string Url, string Sha256, long Size);
 
+/// <summary>Which app is updated: its name on the site and the start of its release files ("todoX-ReupVideo").</summary>
+public sealed record UpdateChannel(string App, string FilePrefix)
+{
+    public static readonly UpdateChannel ReupVideo = new("reupvideo", "todoX-ReupVideo");
+
+    /// <summary>"todoX-ReupVideo-1.0.0.exe" of this app, nothing else.</summary>
+    public bool IsReleaseName(string fileName) =>
+        Regex.IsMatch(fileName, $@"^{Regex.Escape(FilePrefix)}-[0-9][0-9.]*\.exe\z", RegexOptions.IgnoreCase);
+}
+
 /// <summary>
-/// Self-update from todox.vn. The check is a plain GET of the public release info (no data about this computer is
-/// sent): https://todox.vn/api/landing/apps/reupvideo → version, file, sha256. A newer build is downloaded to
-/// %LOCALAPPDATA%\TodoX\ReupVideo\updates, its SHA-256 checked, then swapped in place of the running exe and restarted.
+/// Self-update from todox.vn (used by ReupVideo and AutoPost). The check is a plain GET of the public release info (no data about this computer is
+/// sent): https://todox.vn/api/landing/apps/{app} → version, file, sha256. A newer build is downloaded to
+/// the app's data folder (updates), its SHA-256 checked, then swapped in place of the running exe and restarted.
 /// </summary>
-public sealed partial class AppUpdater
+public sealed class AppUpdater
 {
     public const string SiteBase = "https://todox.vn";
-    public const string ReleaseApi = SiteBase + "/api/landing/apps/reupvideo";
+    public const string ReleaseApi = SiteBase + "/api/landing/apps/";
     public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);
 
     private readonly AppPaths _paths;
     private readonly HttpClient _http;
     private readonly Version _current;
+    private readonly UpdateChannel _channel;
 
-    public AppUpdater(AppPaths paths, HttpClient http, Version current)
+    public AppUpdater(AppPaths paths, HttpClient http, Version current, UpdateChannel? channel = null)
     {
         _paths = paths;
         _http = http;
         _current = current;
+        _channel = channel ?? UpdateChannel.ReupVideo;
     }
 
     public string UpdatesDir => Path.Combine(_paths.Root, "updates");
@@ -34,19 +46,19 @@ public sealed partial class AppUpdater
     /// <summary>Newer release, or null when up to date / the site cannot be reached.</summary>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseApi);
+        using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseApi + _channel.App);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
-        request.Headers.TryAddWithoutValidation("User-Agent", "todoX-ReupVideo/" + _current.ToString(3));
+        request.Headers.TryAddWithoutValidation("User-Agent", _channel.FilePrefix + "/" + _current.ToString(3));
         using var response = await _http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
             return null;
         }
 
-        return Parse(await response.Content.ReadAsStringAsync(ct), _current, SiteBase);
+        return Parse(await response.Content.ReadAsStringAsync(ct), _current, SiteBase, _channel);
     }
 
-    internal static UpdateInfo? Parse(string json, Version current, string siteBase)
+    internal static UpdateInfo? Parse(string json, Version current, string siteBase, UpdateChannel? channel = null)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -58,7 +70,7 @@ public sealed partial class AppUpdater
         var fileName = Str(root, "fileName");
         var fileUrl = Str(root, "fileUrl");
         var sha = Str(root, "sha256");
-        if (fileName is null || fileUrl is null || sha is null || !ExeName().IsMatch(fileName) || sha.Length != 64)
+        if (fileName is null || fileUrl is null || sha is null || !(channel ?? UpdateChannel.ReupVideo).IsReleaseName(fileName) || sha.Length != 64)
         {
             return null;
         }
@@ -113,13 +125,13 @@ public sealed partial class AppUpdater
     /// ("todoX-ReupVideo-1.0.0.exe") is replaced by the new release name next to it; any other name is kept.
     /// The new process waits for this one to exit and deletes the old file.
     /// </summary>
-    public static void ApplyAndRestart(string newExe, string newFileName, bool startMinimized)
+    public static void ApplyAndRestart(string newExe, string newFileName, bool startMinimized, UpdateChannel? channel = null)
     {
         var current = Environment.ProcessPath ?? throw new InvalidOperationException("Không xác định được file ứng dụng.");
         var folder = Path.GetDirectoryName(current)!;
         string target;
         string cleanup;
-        if (ExeName().IsMatch(Path.GetFileName(current)))
+        if ((channel ?? UpdateChannel.ReupVideo).IsReleaseName(Path.GetFileName(current)))
         {
             target = Path.Combine(folder, newFileName);
             File.Copy(newExe, target, overwrite: true);
@@ -184,9 +196,6 @@ public sealed partial class AppUpdater
     }
 
     internal static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
-
-    [GeneratedRegex(@"^todoX-ReupVideo-[0-9][0-9.]*\.exe$", RegexOptions.IgnoreCase)]
-    private static partial Regex ExeName();
 
     private static async Task<string> HashAsync(string path, CancellationToken ct)
     {
