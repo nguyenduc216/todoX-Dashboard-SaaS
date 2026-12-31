@@ -65,9 +65,7 @@ public sealed class PostQueue
         int added = 0, skipped = 0;
         Update(data =>
         {
-            var taken = data.Jobs.SelectMany(j => j.Targets
-                    .Where(t => t.State is not (TargetState.Failed or TargetState.Missed))
-                    .Select(t => (j.VideoPath.ToLowerInvariant(), t.Key))).ToHashSet();
+            var taken = Taken(data);
             foreach (var job in jobs)
             {
                 skipped += job.Targets.RemoveAll(t => !taken.Add((job.VideoPath.ToLowerInvariant(), t.Key)));
@@ -80,6 +78,17 @@ public sealed class PostQueue
         });
         return (added, skipped);
     }
+
+    /// <summary>(video in lower case, page) pairs that are waiting or already posted.</summary>
+    public HashSet<(string Video, string Key)> Taken() => Read(Taken);
+
+    private static HashSet<(string, string)> Taken(QueueData data) => data.Jobs.SelectMany(j => j.Targets
+        .Where(t => t.State is not (TargetState.Failed or TargetState.Missed))
+        .Select(t => (j.VideoPath.ToLowerInvariant(), t.Key))).ToHashSet();
+
+    /// <summary>Something will still happen by itself: a fanpage post or a first comment.</summary>
+    public bool HasWork => Read(d => d.Jobs.SelectMany(j => j.Targets).Any(t =>
+        t.Kind == ChannelKind.Fanpage && (t.State is TargetState.Waiting or TargetState.Posting || t.Comment == CommentState.Pending)));
 
     /// <summary>Posts whose time passed long ago while the app was off are not sent out in a burst.</summary>
     public int MarkMissed(DateTime now, TimeSpan lateLimit)

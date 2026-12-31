@@ -95,6 +95,7 @@ public sealed partial class MainForm : Form
         _timer.Tick += async (_, _) => await TickAsync();
 
         ReportMissed();
+        RefreshSetup();
         RefreshChannels();
         RefreshFolders();
         RefreshPages();
@@ -158,8 +159,7 @@ public sealed partial class MainForm : Form
             await Task.Run(() => _runner.TickAsync(_stop.Token));
             if (_settings.Facebook.FacebookPages.Count(p => p.TokenExpired) != expired)
             {
-                SaveSettings();
-                RefreshPages();
+                PagesChanged();
                 _tray.ShowBalloonTip(8000, AppName, "Có fanpage hết hạn token. Mở Cài đặt → Fanpage để cập nhật.", ToolTipIcon.Warning);
             }
 
@@ -176,6 +176,7 @@ public sealed partial class MainForm : Form
         {
             _lastTick = DateTime.Now;
             _ticking = false;
+            Awake.Keep(_settings.KeepAwake && !_settings.Paused && _queue.HasWork);
         }
     }
 

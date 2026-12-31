@@ -13,6 +13,10 @@ the app prepares the post and the user presses post.
   Facebook for the status, but only the user can post it again. Comment retries never touch the post.
 - **Shared with ReupVideo by linked files** (`Theme`, `ScrollHost`, `FacebookClient`, `TokenKeeper`, `AppSettings`,
   `SecretProtector`, ...): a change there changes both apps, so run both test projects.
+- **The mapping file decides**: one row = one post (video, text, hashtags, page, time, link to comment). A row without page
+  or time is an error unless the user turns on the defaults (`UseDefaults`).
+- `SetupCheck` is the one place that says what is missing before posts go out (settings page and row check use it).
+  Posts made by a Facebook app in Development mode are only visible to that app's own users.
 - Tokens are DPAPI-encrypted, sent only to facebook.com, never in URLs or logs.
 - Commenting needs `pages_manage_engagement`, which ReupVideo tokens may lack.
 - Facebook has no API for personal profiles. Shopee Video's API needs an approved "Shopee Video Management" app and

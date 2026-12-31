@@ -118,6 +118,82 @@ public class PlanningTests
     }
 
     [Fact]
+    public void DateAndTimeMayBeSeparateColumnsAndPagesAreADropDown()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Path, "m.xlsx");
+        ExcelList.WriteTemplate(file, ["a"], ["Trang 1", "Trang 2"]);
+        using (var book = new XLWorkbook(file))
+        {
+            Assert.Single(book.Worksheet(1).DataValidations);
+            book.Worksheet(1).Cell(2, 5).Value = "20:00";
+            book.Save();
+        }
+
+        Assert.Contains("ngày và giờ", Assert.Single(ExcelList.Read(file)).Error);
+
+        using (var book = new XLWorkbook())
+        {
+            var s = book.AddWorksheet();
+            string[] titles = ["Video", "Ngày đăng", "Giờ đăng", "Page"];
+            for (var i = 0; i < titles.Length; i++) s.Cell(1, i + 1).Value = titles[i];
+            for (var r = 2; r <= 4; r++)
+            {
+                s.Cell(r, 1).Value = "v" + r;
+                s.Cell(r, 2).Value = new DateTime(2027, 1, 5);
+            }
+
+            s.Cell(2, 3).Value = new TimeSpan(20, 30, 0);
+            s.Cell(3, 3).Value = "8h15";
+            s.Cell(4, 2).Value = "6/1/2027";
+            s.Cell(4, 3).Value = 0.75;
+            book.SaveAs(file);
+        }
+
+        Assert.Equal([new DateTime(2027, 1, 5, 20, 30, 0), new DateTime(2027, 1, 5, 8, 15, 0), new DateTime(2027, 1, 6, 18, 0, 0)],
+            ExcelList.Read(file).Select(r => r.DueAt!.Value));
+    }
+
+    [Fact]
+    public void FileMustNamePageAndTimeAndEachVideoGoesToAPageOnce()
+    {
+        using var dir = new TempDir();
+        var a = dir.File("a.mp4");
+        var folders = VideoFolders.Scan([dir.Path], true);
+        ExcelRow Row(string? page, DateTime? due) => new() { Video = "a", Link = "https://x.vn/1", Channels = page is null ? [] : [page], DueAt = due };
+        ExcelRow[] rows = [Row(null, Now.AddHours(1)), Row("111", null), Row("111", Now.AddHours(1)), Row("111", Now.AddHours(2)), Row("222", Now.AddHours(1)), Row("s1", Now.AddHours(1))];
+
+        var plan = PostPlanner.Check(rows, folders, [PageA, PageB, Shop], null, Now, [(a.ToLowerInvariant(), "222")]);
+
+        Assert.Equal("Thiếu page", plan[0].Error);
+        Assert.Equal("Thiếu giờ đăng", plan[1].Error);
+        Assert.Null(plan[2].Error);
+        Assert.Contains("lặp trong file", plan[3].Error);
+        Assert.Contains("đã đăng", plan[4].Error);
+        Assert.Null(plan[5].Error);
+    }
+
+    [Fact]
+    public void SetupSaysWhatStopsPostingAndWhatOnlyStopsComments()
+    {
+        var settings = new AutoPostSettings();
+        Assert.Contains(SetupCheck.All(settings, true), i => i.State == SetupState.Blocked);
+
+        settings.Facebook.FacebookPages = [new() { PageId = "111", Name = "A", ProtectedToken = "t" }];
+        Assert.Contains("chưa kiểm tra", SetupCheck.Page(settings, "111").Warning);
+        settings.MissingPermissions["111"] = [SetupCheck.CommentPermission];
+        Assert.Null(SetupCheck.Page(settings, "111").Error);
+        Assert.Contains("không bình luận", SetupCheck.Page(settings, "111").Warning);
+        settings.MissingPermissions["111"] = ["pages_manage_posts"];
+        Assert.NotNull(SetupCheck.Page(settings, "111").Error);
+        settings.MissingPermissions["111"] = [];
+        Assert.Equal((null, null), SetupCheck.Page(settings, "111"));
+        Assert.DoesNotContain(SetupCheck.All(settings, true), i => i.State == SetupState.Blocked);
+        settings.Facebook.FacebookPages[0].TokenExpired = true;
+        Assert.Contains(SetupCheck.All(settings, true), i => i.State == SetupState.Blocked);
+    }
+
+    [Fact]
     public void RowsGetTheirChannelsAndProblems()
     {
         using var dir = new TempDir();

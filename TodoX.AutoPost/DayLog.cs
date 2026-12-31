@@ -56,3 +56,15 @@ internal static class Startup
         }
     }
 }
+
+/// <summary>Stops Windows from going to sleep by itself (closing the lid still does).</summary>
+internal static class Awake
+{
+    private const uint Continuous = 0x80000000, SystemRequired = 0x1;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    /// <summary>Call from the window's thread: Windows ties the request to the thread.</summary>
+    public static void Keep(bool on) => SetThreadExecutionState(on ? Continuous | SystemRequired : Continuous);
+}

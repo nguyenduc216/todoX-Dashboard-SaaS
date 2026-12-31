@@ -21,9 +21,14 @@ public static class PostPlanner
         settings.Facebook.FacebookPages.Select(p => new Channel(ChannelKind.Fanpage, p.PageId, p.Name))
             .Concat(settings.ManualChannels.Select(m => new Channel(m.Kind, m.Id, m.Name))).ToList();
 
-    /// <summary>Checks every row. <paramref name="ticked"/> is used for rows with an empty "Đăng lên" cell.</summary>
-    public static List<PlannedPost> Check(IEnumerable<ExcelRow> rows, VideoFolders folders, IReadOnlyList<Channel> all, IReadOnlyList<Channel> ticked, DateTime now)
+    /// <summary>
+    /// Checks every row. <paramref name="ticked"/> is used for rows without a page; null = the file must name the page
+    /// and the time. <paramref name="taken"/>: posts already queued or done.
+    /// </summary>
+    public static List<PlannedPost> Check(IEnumerable<ExcelRow> rows, VideoFolders folders, IReadOnlyList<Channel> all, IReadOnlyList<Channel>? ticked, DateTime now,
+        HashSet<(string Video, string Key)>? taken = null, Func<Channel, (string? Error, string? Warning)>? ready = null)
     {
+        taken ??= [];
         var result = new List<PlannedPost>();
         foreach (var row in rows)
         {
@@ -39,13 +44,23 @@ public static class PostPlanner
                 }
                 else
                 {
-                    error ??= hits.Count == 0 ? $"Không có nơi đăng tên \"{name}\"" : $"Có {hits.Count} nơi đăng cùng tên \"{name}\": ghi Page ID thay cho tên";
+                    error ??= hits.Count == 0 ? $"App chưa có page tên \"{name}\"" : $"Có {hits.Count} nơi đăng cùng tên \"{name}\": ghi Page ID thay cho tên";
                 }
             }
 
             if (row.Channels.Count == 0)
             {
-                channels.AddRange(ticked);
+                if (ticked is null)
+                {
+                    error ??= "Thiếu page";
+                }
+
+                channels.AddRange(ticked ?? []);
+            }
+
+            if (ticked is null && row.DueAt is null)
+            {
+                error ??= "Thiếu giờ đăng";
             }
 
             if (row.DueAt < now)
@@ -53,14 +68,41 @@ public static class PostPlanner
                 error ??= $"Giờ đăng {row.DueAt:HH:mm dd/MM/yyyy} đã qua";
             }
 
+            channels = channels.Distinct().ToList();
+            var warnings = new List<string>();
+            if (row.Link is null)
+            {
+                warnings.Add("Không có link sản phẩm, sẽ không bình luận");
+            }
+
+            foreach (var channel in channels)
+            {
+                var (problem, warning) = ready?.Invoke(channel) ?? (null, null);
+                error ??= problem;
+                if (warning is not null && row.Link is not null)
+                {
+                    warnings.Add(warning);
+                }
+            }
+
+            if (error is null && match.Path is { } path)
+            {
+                // The same video goes to a page once, also when the file lists it twice.
+                var again = channels.Where(c => !taken.Add((path.ToLowerInvariant(), c.Key))).ToList();
+                if (again.Count > 0)
+                {
+                    error = $"Video này đã có trong hàng chờ, đã đăng, hoặc lặp trong file cho: {string.Join(", ", again.Select(c => c.Name))}";
+                }
+            }
+
             result.Add(new PlannedPost
             {
                 Row = row,
                 VideoPath = match.Path,
-                Channels = channels.Distinct().ToList(),
+                Channels = channels,
                 DueAt = row.DueAt,
                 Error = error ?? (channels.Count == 0 ? "Chưa chọn nơi đăng" : null),
-                Warning = row.Link is null ? "Không có link sản phẩm, sẽ không bình luận" : null
+                Warning = warnings.Count > 0 ? string.Join("; ", warnings) : null
             });
         }
 

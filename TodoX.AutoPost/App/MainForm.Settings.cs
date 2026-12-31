@@ -19,10 +19,59 @@ public sealed partial class MainForm
     private readonly TextBox _appSecret = Input(300, "App Secret", secret: true);
 
     private Control BuildSettingsPage() => Tabs(
+        ("Đã đủ chưa?", BuildSetupTab()),
         ("Fanpage", BuildPagesTab()),
         ("Shopee, Facebook cá nhân", BuildManualTab()),
         ("Nội dung và giới hạn", BuildPostTab()),
         ("Hệ thống", BuildSystemTab()));
+
+    // ------------------------------------------------------------------ setup
+
+    private readonly ListView _setup = Theme.List();
+
+    private Control BuildSetupTab()
+    {
+        var page = Page(out var host);
+        page.Controls.Add(Section("Để app tự đăng, cần đủ các mục sau"));
+        Columns(_setup, ("Mục", 250), ("Trạng thái", 120), ("Ghi chú", -1));
+        _setup.Width = S(1100);
+        _setup.Height = S(190);
+        _setup.ShowItemToolTips = true;
+        page.Controls.Add(_setup);
+
+        page.Controls.Add(Section("Ứng dụng Facebook"));
+        page.Controls.Add(Theme.Text("Mở ứng dụng của bạn trên trang Facebook dành cho nhà phát triển, chuyển App Mode từ Development sang Live. " +
+                                     "Chỉ đăng lên page của chính bạn thì không cần Facebook xét duyệt.", Muted, maxWidth: 960));
+        var live = Check("Ứng dụng Facebook của tôi đã ở chế độ Live", _settings.FacebookAppIsLive);
+        live.CheckedChanged += (_, _) => { _settings.FacebookAppIsLive = live.Checked; SaveSettings(); RefreshSetup(); };
+        page.Controls.Add(Line(Do("Mở trang ứng dụng Facebook", () => Open("https://developers.facebook.com/apps/")), live));
+
+        page.Controls.Add(Section("Máy tính"));
+        var startup = Check("Khởi động cùng Windows (chạy ẩn ở khay hệ thống)", Startup.Enabled);
+        startup.CheckedChanged += (_, _) => { Startup.Enabled = startup.Checked; RefreshSetup(); };
+        var awake = Check("Không cho máy tự ngủ khi còn bài chờ đăng", _settings.KeepAwake);
+        awake.CheckedChanged += (_, _) => { _settings.KeepAwake = awake.Checked; SaveSettings(); RefreshSetup(); };
+        page.Controls.Add(startup);
+        page.Controls.Add(awake);
+        return host;
+    }
+
+    private void RefreshSetup()
+    {
+        var items = SetupCheck.All(_settings, Startup.Enabled);
+        _setup.Items.Clear();
+        foreach (var item in items)
+        {
+            var row = new ListViewItem([item.Name, item.State switch { SetupState.Ok => "Xong", SetupState.Todo => "Nên làm", _ => "CHƯA ĐĂNG ĐƯỢC" }, item.Text])
+                { UseItemStyleForSubItems = false, ToolTipText = item.Text };
+            row.SubItems[1].ForeColor = item.State switch { SetupState.Ok => Green, SetupState.Todo => Yellow, _ => Red };
+            _setup.Items.Add(row);
+        }
+
+        var open = items.Where(i => i.State != SetupState.Ok).ToList();
+        _setupBar.Visible = open.Count > 0;
+        _setupInfo.Text = (open.Any(i => i.State == SetupState.Blocked) ? "Chưa tự đăng được. Còn thiếu: " : "Cài đặt còn: ") + string.Join(", ", open.Select(i => i.Name)) + ".";
+    }
 
     // ------------------------------------------------------------------ fanpages
 
@@ -47,7 +96,7 @@ public sealed partial class MainForm
         page.Controls.Add(Theme.Text("Reels: video dọc 3 đến 90 giây, từ 540×960. Video khác tự đăng dạng video thường.", Muted));
 
         page.Controls.Add(Section("Thêm fanpage"));
-        page.Controls.Add(Line(Do("Lấy từ ReupVideo trên máy này", ImportFromReup, true)));
+        page.Controls.Add(Line(DoAsync("Lấy từ ReupVideo trên máy này", ImportFromReupAsync, true)));
         page.Controls.Add(Theme.Text("Hoặc dán User access token tạo ở Graph API Explorer với các quyền: pages_show_list, " + string.Join(", ", FanpageApi.NeededPermissions) +
                                      ".\nQuyền pages_manage_engagement dùng để bình luận link sản phẩm. Token đang dùng cho ReupVideo có thể chưa có quyền này.", Muted, maxWidth: 960));
         page.Controls.Add(Line(_userToken, DoAsync("Lấy danh sách fanpage", ImportPagesAsync, true), Do("Mở Graph API Explorer", () => Open("https://developers.facebook.com/tools/explorer/"))));
@@ -92,10 +141,11 @@ public sealed partial class MainForm
     {
         SaveSettings();
         RefreshPages();
+        RefreshSetup();
         RefreshChannels();
     }
 
-    private void ImportFromReup()
+    private async Task ImportFromReupAsync()
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TodoX", "ReupVideo");
         var source = Directory.Exists(root) ? AppSettings.Load(new AppPaths(root)) : new AppSettings();
@@ -118,7 +168,8 @@ public sealed partial class MainForm
         }
 
         PagesChanged();
-        _log.Report($"Đã lấy {source.FacebookPages.Count} fanpage từ ReupVideo. Bấm \"Kiểm tra token và quyền\" để xem trang nào bình luận được.");
+        await CheckTokensAsync(source.FacebookPages);
+        _log.Report($"Đã lấy {source.FacebookPages.Count} fanpage từ ReupVideo.");
     }
 
     private async Task ImportPagesAsync()
@@ -144,6 +195,7 @@ public sealed partial class MainForm
             page.Name = info.Name;
             page.ProtectedToken = SecretProtector.Protect(info.AccessToken!);
             page.TokenExpired = false;
+            _settings.MissingPermissions.Remove(page.PageId);
             updated.Add(page);
         }
 
@@ -171,6 +223,7 @@ public sealed partial class MainForm
 
         _appSecret.Clear();
         SaveSettings();
+        RefreshSetup();
         _log.Report("Đã lưu ứng dụng Facebook.");
     }
 
@@ -182,9 +235,13 @@ public sealed partial class MainForm
         {
             try
             {
-                if (await _api.MissingPermissionsAsync(SecretProtector.Unprotect(page.ProtectedToken), CancellationToken.None) is { Count: > 0 } missing)
+                if (await _api.MissingPermissionsAsync(SecretProtector.Unprotect(page.ProtectedToken), CancellationToken.None) is { } missing)
                 {
-                    page.LastCheckResult = "Thiếu quyền: " + string.Join(", ", missing);
+                    _settings.MissingPermissions[page.PageId] = missing;
+                    if (missing.Count > 0)
+                    {
+                        page.LastCheckResult = "Thiếu quyền: " + string.Join(", ", missing);
+                    }
                 }
             }
             catch (Exception ex) when (ex is FacebookApiException or HttpRequestException or OperationCanceledException)
@@ -193,8 +250,7 @@ public sealed partial class MainForm
             }
         }
 
-        SaveSettings();
-        RefreshPages();
+        PagesChanged();
         _log.Report($"Đã kiểm tra {report.Checked} fanpage, {report.Problems.Count} trang cần cập nhật token.");
     }
 
@@ -303,10 +359,6 @@ public sealed partial class MainForm
     private Control BuildSystemTab()
     {
         var page = Page(out var host);
-        page.Controls.Add(Section("Khởi động"));
-        var startup = Check("Khởi động cùng Windows (chạy ẩn ở khay hệ thống)", Startup.Enabled);
-        startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
-        page.Controls.Add(startup);
         page.Controls.Add(Section("Dữ liệu"));
         page.Controls.Add(Theme.Text("Mọi dữ liệu nằm trên máy này, app chỉ kết nối tới Facebook:\n" + _paths.Root, Muted, maxWidth: 960));
         page.Controls.Add(Line(Do("Mở thư mục dữ liệu", () => Open(_paths.Root)),

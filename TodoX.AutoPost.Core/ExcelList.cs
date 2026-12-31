@@ -32,7 +32,8 @@ public static class ExcelList
         ("hashtag", ["hashtag", "hashtags", "hastag", "hastags", "tag"]),
         ("link", ["linksanpham", "linksp", "linkaffiliate", "link", "sanpham"]),
         ("channels", ["danglen", "fanpage", "page", "trang", "kenh"]),
-        ("time", ["giodang", "ngaygiodang", "thoigiandang", "lichdang", "ngaydang", "thoigian"])
+        ("time", ["giodang", "ngaygiodang", "thoigiandang", "lichdang", "thoigian", "gio"]),
+        ("date", ["ngaydang", "ngay"])
     ];
 
     public static List<ExcelRow> Read(string file)
@@ -101,12 +102,13 @@ public static class ExcelList
         }
 
         DateTime? due = null;
-        if (Cell("time") is { } time && Text(time).Length > 0)
+        var when = (Value("date") + " " + Value("time")).Trim();
+        if (when.Length > 0)
         {
-            due = ReadTime(time);
+            due = ReadDue(Cell("date"), Cell("time"));
             if (due is null)
             {
-                error ??= $"Giờ đăng không đúng: {Text(time)} (ghi dạng 31/12/2026 20:00)";
+                error ??= $"Giờ đăng không đúng: {when} (ghi đủ ngày và giờ, dạng 31/12/2026 20:00)";
             }
         }
 
@@ -124,6 +126,33 @@ public static class ExcelList
         };
     }
 
+    /// <summary>Date and time in one cell, or in two columns ("Ngày đăng" + "Giờ đăng").</summary>
+    private static DateTime? ReadDue(IXLCell? date, IXLCell? time)
+    {
+        if (time is not null && ReadTime(time) is { } full)
+        {
+            return full;
+        }
+
+        if (date is null || Text(date).Length == 0)
+        {
+            return null;
+        }
+
+        if (time is null || Text(time).Length == 0)
+        {
+            return ReadTime(date);
+        }
+
+        DateTime? day = date.Value.IsDateTime ? date.Value.GetDateTime().Date
+            : DateTime.TryParseExact(Text(date), ["d/M/yyyy", "yyyy-M-d"], CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var d) ? d : null;
+        TimeSpan? clock = time.Value.IsTimeSpan ? time.Value.GetTimeSpan()
+            : time.Value.IsDateTime ? time.Value.GetDateTime().TimeOfDay
+            : time.Value.IsNumber && time.Value.GetNumber() is >= 0 and < 1 ? TimeSpan.FromDays(time.Value.GetNumber())
+            : TimeSpan.TryParseExact(Text(time).ToLowerInvariant(), ["h\\:mm", "h\\:mm\\:ss", "h\\hmm", "h\\h"], CultureInfo.InvariantCulture, out var t) ? t : null;
+        return clock is { } c && c >= TimeSpan.Zero && c < TimeSpan.FromDays(1) ? day + TimeSpan.FromMinutes(Math.Round(c.TotalMinutes)) : null;
+    }
+
     private static DateTime? ReadTime(IXLCell cell)
     {
         if (cell.Value.IsDateTime)
@@ -132,6 +161,11 @@ public static class ExcelList
             var value = cell.Value.GetDateTime().AddSeconds(30);
             // A date without a time would silently mean midnight.
             var minute = new DateTime(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0);
+            if (minute.Year < 2000)
+            {
+                return null; // a clock time only: Excel gives it the date 1899/1900
+            }
+
             return minute.TimeOfDay == TimeSpan.Zero && !cell.Style.DateFormat.Format.Contains('h', StringComparison.OrdinalIgnoreCase) ? null : minute;
         }
 
@@ -151,12 +185,12 @@ public static class ExcelList
         }
     }
 
-    /// <summary>Template with every video of the chosen folders already listed.</summary>
-    public static void WriteTemplate(string file, IEnumerable<string> videoNames)
+    /// <summary>Template with every video of the chosen folders already listed and the pages as a drop-down.</summary>
+    public static void WriteTemplate(string file, IEnumerable<string> videoNames, IReadOnlyList<string>? pages = null)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Danh sách");
-        string[] titles = ["Tên video", "Nội dung", "Hashtag", "Link sản phẩm", "Đăng lên", "Giờ đăng"];
+        string[] titles = ["Tên video", "Nội dung", "Hashtag", "Page", "Giờ đăng", "Link sản phẩm", "Nội dung bình luận"];
         for (var i = 0; i < titles.Length; i++)
         {
             sheet.Cell(1, i + 1).Value = titles[i];
@@ -172,23 +206,39 @@ public static class ExcelList
             sheet.Cell(row++, 1).Value = name;
         }
 
-        sheet.Column(6).Style.DateFormat.Format = "dd/mm/yyyy hh:mm";
-        double[] widths = [36, 44, 34, 44, 28, 20];
+        sheet.Column(5).Style.DateFormat.Format = "dd/mm/yyyy hh:mm";
+        double[] widths = [36, 50, 30, 30, 20, 44, 36];
         for (var i = 0; i < widths.Length; i++)
         {
             sheet.Column(i + 1).Width = widths[i];
         }
 
         sheet.SheetView.FreezeRows(1);
+        if (pages is { Count: > 0 })
+        {
+            var list = workbook.AddWorksheet("Page");
+            for (var i = 0; i < pages.Count; i++)
+            {
+                list.Cell(i + 1, 1).Value = pages[i];
+            }
+
+            list.Column(1).Width = 40;
+            var choice = sheet.Range(2, 4, 2000, 4).CreateDataValidation();
+            choice.List(list.Range(1, 1, pages.Count, 1), true);
+            choice.ShowErrorMessage = false; // several pages in one cell are typed by hand
+        }
+
         var help = workbook.AddWorksheet("Hướng dẫn");
         string[] lines =
         [
+            "Mỗi dòng là một bài đăng.",
             "Tên video: đúng tên file trong thư mục đã chọn, có hoặc không có .mp4. Hai thư mục có file trùng tên thì ghi: thư mục/tên file.",
             "Nội dung: chữ của bài viết. Để trống thì dùng tên video.",
             "Hashtag: cách nhau bằng dấu phẩy hoặc dấu cách, có hoặc không có #.",
-            "Link sản phẩm: được đăng ở bình luận đầu tiên của bài trên fanpage.",
-            "Đăng lên: tên fanpage hoặc tài khoản Shopee, cách nhau bằng dấu phẩy. Để trống thì dùng nơi đăng bạn tick trong app.",
-            "Giờ đăng: dạng 31/12/2026 20:00. Để trống thì app tự xếp theo lịch bạn chọn."
+            "Page: chọn trong danh sách. Đăng lên nhiều page thì ghi các tên cách nhau bằng dấu phẩy.",
+            "Giờ đăng: đủ ngày và giờ, dạng 31/12/2026 20:00.",
+            "Link sản phẩm: app bình luận link này ngay sau khi video lên page.",
+            "Nội dung bình luận: chữ đi kèm link. Để trống thì dùng mẫu trong Cài đặt."
         ];
         for (var i = 0; i < lines.Length; i++)
         {

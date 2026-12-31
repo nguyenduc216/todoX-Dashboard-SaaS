@@ -97,6 +97,14 @@ public sealed class AutoPostSettings
     /// <summary>Later than this after the planned time (app was off) → not posted by itself.</summary>
     public int LateLimitHours { get; set; } = 12;
     public bool Paused { get; set; }
+    /// <summary>false: page and time must be in the file. true: rows without them use the ones chosen in the app.</summary>
+    public bool UseDefaults { get; set; }
+    /// <summary>Page ID → permissions its token lacks (empty = none), from the last check.</summary>
+    public Dictionary<string, List<string>> MissingPermissions { get; set; } = [];
+    /// <summary>The user says their Facebook app is in Live mode; Facebook has no call to ask.</summary>
+    public bool FacebookAppIsLive { get; set; }
+    /// <summary>Windows does not go to sleep while posts are waiting.</summary>
+    public bool KeepAwake { get; set; } = true;
 
     public static AutoPostSettings Load(string file) => JsonFile.Load<AutoPostSettings>(file) ?? new AutoPostSettings();
 
