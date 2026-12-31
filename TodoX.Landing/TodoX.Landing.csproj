@@ -11,6 +11,11 @@
     <Content Update="appsettings.Production.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
+  <!-- AutoPost's guide, the same files that are inside the app: https://todox.vn/autopost/huong-dan-app.html -->
+  <ItemGroup>
+    <Content Include="..\TodoX.AutoPost\Guide\*" Link="wwwroot\autopost\%(Filename)%(Extension)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="Npgsql" Version="9.0.2" />

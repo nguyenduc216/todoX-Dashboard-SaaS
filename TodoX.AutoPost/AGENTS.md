@@ -24,7 +24,7 @@ the app prepares the post and the user presses post.
 - Data: `%LOCALAPPDATA%\TodoX\AutoPost` (override: `TODOX_AUTOPOST_HOME`). No license.
 - Self-update is ReupVideo's `AppUpdater` with its own channel (`autopost`); it never installs while a post is being sent.
   Release: `tools/autopost/Build-AutoPostRelease.ps1`.
-- The guide (`Guide/*.html`, embedded, opened from the app) quotes button names and has screenshots with sample data:
+- The guide (`Guide/*.html`, embedded, opened from the app; the landing publish copies it to todox.vn/autopost/, so deploy landing too) quotes button names and has screenshots with sample data:
   update it when a screen, a column or a Facebook step changes.
 
 ## Build / test
