@@ -351,6 +351,27 @@ public sealed class LandingVideoSampleTests
     }
 
     [Fact]
+    public void Full_screen_video_has_the_floating_todox_button_with_its_menu()
+    {
+        var landing = Path.Combine(FindRoot(), "TodoX.Landing");
+        var www = Path.Combine(landing, "wwwroot");
+        // Both players: the /mau-video popup and the page of one sample. The view must load before video-share.js uses it.
+        foreach (var page in new[] { Path.Combine(www, "mau-video.html"), Path.Combine(landing, "Services", "VideoSharePage.cs") })
+        {
+            var html = File.ReadAllText(page);
+            Assert.Contains(" data-video-fullscreen", html);
+            Assert.Contains("/css/video-fullscreen.css?v=", html);
+            Assert.InRange(html.IndexOf("/js/video-fullscreen.js?v=", StringComparison.Ordinal), 0, html.IndexOf("/js/video-share.js?v=", StringComparison.Ordinal));
+        }
+
+        var script = File.ReadAllText(Path.Combine(www, "js", "video-fullscreen.js"));
+        foreach (var label in new[] { "'Thu nhỏ'", "'Tải video xuống'", "'Copy link'", "'Chia sẻ'" })
+            Assert.Contains(label, script);
+        Assert.DoesNotContain("innerHTML", script);
+        Assert.True(File.Exists(Path.Combine(www, "img", "logo", "todox-bubble.webp")));
+    }
+
+    [Fact]
     public void Communication_samples_can_pick_a_customer_and_keep_old_versions()
     {
         // Only the built-in groups (Video truyền thông / TVC) take a customer; each maps to its "Video khách hàng" kind.
@@ -442,7 +463,7 @@ public sealed class LandingVideoSampleTests
         Assert.Contains("const description = el('p', '', video.description || '');", js);
         var html = File.ReadAllText(Path.Combine(www, "mau-video.html"));
         Assert.Contains("/css/video-samples.css?v=6", html);
-        Assert.Contains("/js/video-samples.js?v=6", html);
+        Assert.Contains("/js/video-samples.js?v=7", html);
     }
 
     private static string FindRoot()

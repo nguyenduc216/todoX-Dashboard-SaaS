@@ -40,6 +40,7 @@
     if (downloadLink) {
       downloadLink.hidden = !sharePath;
       downloadLink.href = sharePath ? `${sharePath}/tai-xuong` : '#';
+      downloadLink.dataset.fileName = `todox-${sharePath.split('/').pop()}${/\.webm$/.test(video.videoUrl) ? '.webm' : '.mp4'}`;
     }
     shareButton.dataset.shareUrl = sharePath;
     shareButton.dataset.shareTitle = video.title;
